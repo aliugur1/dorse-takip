@@ -56,11 +56,14 @@ test("local Supabase database", async t => {
         delete from public.atolye where id in (select atolye_id from deleted)`, [userIds]);
       await admin.query("delete from auth.users where id = any($1::uuid[])", [userIds]);
     } finally {
+      await admin.query("revoke set option for dorse_server from current_user").catch(() => {});
       await Promise.all([admin.end(), server.end(), client.end()]);
     }
   });
 
   await Promise.all([admin.connect(), server.connect(), client.connect()]);
+  // Hosted-style postgres is not a superuser: it must grant itself SET before switching roles.
+  await admin.query("grant dorse_server to current_user with set true, inherit false");
   await server.query("set role dorse_server");
   await admin.query("insert into auth.users (id, is_anonymous) select user_id, user_id <> $2 from unnest($1::uuid[]) user_id", [userIds, permanent]);
 

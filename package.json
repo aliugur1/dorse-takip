@@ -1,6 +1,7 @@
 {
   "name": "dorse-takip",
   "private": true,
+  "type": "module",
   "workspaces": [
     "packages/kurallar"
   ],
