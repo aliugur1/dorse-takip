@@ -121,7 +121,7 @@ export function gecis(
       if (siparis.durum !== "son_kontrolde") break;
       if (olay.sonuc === "hata_yok") {
         hedef = "teslime_hazir";
-      } else {
+      } else if (Object.hasOwn(hataHedefleri, olay.sonuc)) {
         hata = olay.sonuc;
         hedef = hataHedefleri[hata];
         if (hata === "montaj") montajIsiVar = true;

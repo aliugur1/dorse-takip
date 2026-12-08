@@ -216,3 +216,9 @@ function siparis(durum: Durum, montajIsiVar = true): GecisSiparisi {
 function isKaydi(istasyon: Istasyon, uyeId: string): IsKaydi {
   return { id: "is1", atolyeId: "a1", siparisId: "s1", istasyon, uyeId, bitis: null };
 }
+
+test("Tanımsız kontrol sonucu kayıt üretmeden reddedilir", () => {
+  const olay = { tur: "kontrol_sonucu_gir", sonuc: "constructor", aciklama: "Örnek", zaman };
+  assert.deepEqual(gecis(siparis("son_kontrolde"), isKaydi("son_kontrol", "s1"),
+    uyeler.kontrolcu, olay as Olay), { ok: false, neden: "olay_gecersiz" });
+});
