@@ -6,3 +6,5 @@ export { gecis } from "./gecis.ts";
 export type {
   GecisSiparisi, GecisSonucu, HataKaydiYazimi, HataTuru, IsKaydi, IsKaydiYazimi, Olay, RetNedeni, Uye,
 } from "./gecis.ts";
+export { yeniSiparis } from "./siparis.ts";
+export type { SiparisRetNedeni, SiparisTaslagi, YeniSiparis, YeniSiparisSonucu } from "./siparis.ts";
