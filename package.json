@@ -9,10 +9,15 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test"
+    "test": "node --test packages/kurallar/*.test.ts",
+    "test:db": "node --test --test-isolation=none supabase/tests/database.mts",
+    "db:types": "dorse_types=$(supabase gen types typescript --schema public,dorse_private) && printf '%s\\n' \"$dorse_types\" > supabase/database.types.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "supabase": "3.5.0",
     "typescript": "5.9.3"
   }
 }
