@@ -1,0 +1,17 @@
+{
+  "name": "dorse-takip",
+  "private": true,
+  "workspaces": [
+    "packages/kurallar"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

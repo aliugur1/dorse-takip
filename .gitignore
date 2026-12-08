@@ -1,0 +1,7 @@
+node_modules/
+.env*
+/docs/briefs/
+/docs/design/screenshots/*
+!/docs/design/screenshots/onayli-*.png
+!/docs/design/screenshots/yon-a-*.png
+!/docs/design/screenshots/yon-b-*.png

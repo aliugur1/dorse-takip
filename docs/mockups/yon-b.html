@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova Treyler · Sipariş listesi</title>
+<style>
+
+@font-face{font-family:Archivo;src:url(fonts/archivo-latin-wdth-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Archivo;src:url(fonts/archivo-latin-ext-wdth-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:Manrope;src:url(fonts/manrope-latin-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Manrope;src:url(fonts/manrope-latin-ext-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+:root{
+  --page:#f2f3f0;--paper:#fff;--ink:#13161b;--muted:#50565a;--accent:#ffc400;
+  --line:#ced1cb;--dark-line:#4d545e;--dark-muted:#c6ccd1;--danger:#a51e24;--danger-bg:#fff0ef;
+  --heading:Archivo,system-ui,sans-serif;--body:Manrope,system-ui,sans-serif;--data:"JetBrains Mono",monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--page);color:var(--ink)}
+body{margin:0;font:600 15px/1.5 var(--body)}
+h1,h2,h3,h4,p,figure,ol,ul,dl,dd{margin:0}
+h1,h2,h3,h4{font-family:var(--heading);font-weight:750;line-height:1.08}
+h1{font-size:42px;letter-spacing:-.035em}
+h2{font-size:32px;letter-spacing:-.026em}
+h3{font-size:24px;letter-spacing:-.018em}
+p,a,button,input{overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #815d00;outline-offset:3px}
+::selection{background:var(--accent);color:var(--ink)}
+a{color:inherit;text-underline-offset:3px}
+button,input{font:inherit;color:inherit}
+input{min-width:0}
+.assembly{width:min(1440px,100%);margin:auto;padding:32px}
+.gallery-nav{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:12px 0 24px;border-bottom:1px solid var(--line)}
+.gallery-nav nav{display:flex;flex-wrap:wrap;gap:4px 16px}
+.gallery-nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:750}
+.gallery-nav p{margin-top:8px;color:var(--muted);font-size:14px}
+.screen{scroll-margin-top:16px}
+.screen + .screen,.phone-grid{margin-top:48px}
+.screen-caption{font-size:15px;font-weight:800;margin-bottom:12px;color:var(--muted)}
+.mono,time{font-family:var(--data);font-variant-numeric:tabular-nums}
+.meta{color:var(--muted);font-size:14px}
+.brand{font-weight:800;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+.brand b{font:800 20px/1 var(--heading);letter-spacing:-.03em}
+.brand-mark{font:850 19px/1 var(--heading);letter-spacing:-.03em}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font-weight:800;text-decoration:none;line-height:1.25;text-align:center}
+.btn.primary{background:var(--accent);border-color:var(--ink)}
+.btn:hover{background:#e8eae5}
+.btn.primary:hover{background:#ffda54}
+.btn:active{transform:translateY(1px)}
+.btn[aria-disabled=true]{cursor:default}
+.flag{color:var(--danger);font-weight:800}
+.query .btn{flex:none;white-space:nowrap}
+.track-input label{display:block;font-size:14px;font-weight:800;margin-bottom:8px}
+.query{display:flex;gap:8px}
+.query input{width:100%;flex:1;min-height:48px;padding:12px;border:1px solid #777f79;background:#fff;font:500 13px/1.35 var(--data);caret-color:var(--ink)}
+.phone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,390px));justify-content:center;gap:24px}
+.phone{display:flex;flex-direction:column;min-height:660px;background:var(--paper);border:1px solid var(--line)}
+.phone .meta{font-size:15px}
+.phone .btn,.phone .backlink,.phone .job-link{min-height:56px}
+.phone .btn{width:100%;font-size:18px}
+.phone .backlink{display:flex;align-items:center;width:max-content;max-width:100%;font-weight:800}
+.phone .job-link{display:block;text-decoration:none}
+.phone .job-link:hover{text-decoration:underline}
+.phone .job{overflow-wrap:anywhere}
+.phone-tail{margin-top:auto;padding:16px 20px 20px}
+.phone-tail p{margin-bottom:8px}
+.keyvals{font-size:16px}
+.keyvals div{display:grid;grid-template-columns:1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.keyvals dt{color:var(--muted)}
+.keyvals dd{font-weight:800;text-align:right}
+.cs-arrow{display:inline-block;width:8px;height:8px;border-right:2px solid currentColor;border-top:2px solid currentColor;transform:rotate(45deg);margin-right:2px}
+.cs-arrow.back{transform:rotate(-135deg);margin:0 8px 0 3px}
+@media(max-width:830px){.assembly{padding:20px}.phone-grid{gap:16px}}
+@media(max-width:620px){
+  .assembly{padding:16px}
+  .gallery-nav{padding:4px 0 12px;gap:8px}
+  .gallery-nav nav{gap:0 12px}
+  h1{font-size:32px}
+  h2{font-size:28px}
+  .screen + .screen,.phone-grid{margin-top:32px}
+  .phone-grid{grid-template-columns:minmax(0,390px)}
+  .phone{min-height:630px}
+}
+@media(max-width:460px){.query{display:grid}.query input{padding-inline:8px}.query .btn{min-height:48px}}
+
+
+:root{--bar:#13161b;--shelf:#252b34;--sub:#e8ebe5;--row:#fff}
+.gallery-nav{align-items:center}
+.gallery-nav a:hover{text-decoration-thickness:2px}
+.split{display:grid;grid-template-columns:minmax(168px,208px) minmax(0,1fr);background:var(--paper);border:1px solid var(--ink)}
+.rail{display:flex;flex-direction:column;gap:32px;padding:24px 16px;background:var(--bar);color:var(--page)}
+.rail nav{display:flex;flex-direction:column;gap:4px}
+.rail nav span{display:flex;align-items:center;min-height:44px;padding:8px 12px}
+.rail nav [aria-current]{border:1px solid #59636d;background:var(--shelf);font-weight:800}
+.rail .brand b{white-space:normal}
+.rail .brand-mark{color:var(--accent)}
+.b-panel{min-width:0}
+.b-head{padding:20px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.b-head p{margin-top:6px}
+.alerts{margin:0 24px 12px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:12px;background:var(--danger-bg);border:1px solid #c77b7b;color:#742025}
+.alerts a{font-weight:800}
+.roster{padding:0 24px 20px}
+.roster-head,.record{display:grid;grid-template-columns:1fr 1fr 1.45fr .85fr;gap:12px;align-items:center}
+.roster-head{padding:8px 12px;background:var(--sub);font-size:13px;font-weight:800}
+.records{list-style:none;padding:0}
+.record{min-height:54px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.record:first-child{background:#fff8f7}
+.record span,.record time{min-width:0}
+.record .mono{font-size:13px}
+.record .meta{font-size:13px}
+.record time{font-size:13px}
+.record.hi{outline:1px solid #d8a2a2;outline-offset:-1px}
+.public{background:var(--paper);border:1px solid var(--ink)}
+.public-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 20px;border-bottom:1px solid var(--ink)}
+.public-head .brand-mark{color:#765600}
+.public-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+.public-status{background:var(--bar);color:var(--page);display:grid;align-content:start;gap:20px;padding:32px 24px}
+.public-status h2{font-size:38px}
+.public-status .meta{color:var(--dark-muted)}
+.public-status strong{color:var(--accent)}
+.public-status .query .btn{border-color:var(--accent)}
+.public-status .query input{border-color:var(--dark-muted);color:var(--ink)}
+.stages-panel{padding:24px}
+.stages-panel h3{font-size:22px;margin:4px 0 12px}
+.stages-list{list-style:none;padding:0}
+.stages-list li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stages-list li[aria-current]{border:1px solid #896900;background:#fff0a3;padding:8px;font-weight:800}
+.stages-list li:last-child{border-bottom:0}
+.stages-list .state{font-size:13px;color:var(--muted)}
+.stages-list li[aria-current] .state{color:var(--ink)}
+.phone{border-color:var(--ink)}
+.b-phonehead{background:var(--bar);color:var(--page);padding:16px 20px 20px}
+.b-phonehead h3{font-size:32px;margin:4px 0}
+.b-phonehead .meta{color:var(--dark-muted)}
+.b-phonehead .backlink{margin-top:-12px}
+.phone-content{display:grid;gap:16px;padding:20px}
+.b-jobs{margin:0;list-style:none;padding:0}
+.b-jobs .job{display:grid;gap:4px;border-bottom:1px solid var(--line);padding:12px 0}
+.b-jobs .job-link{display:grid;padding:12px;margin-top:4px;border:1px solid #bc7c7d;background:var(--danger-bg);gap:4px}
+.b-jobs .job-link strong{display:flex;justify-content:space-between;align-items:center}
+.b-jobs .mono{font-size:16px}
+.b-jobs .job b{font-size:17px}
+.b-work{padding:0 20px 20px}
+.b-work .duration{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:20px 0 12px}
+.b-work .duration strong{font:800 42px/1 var(--heading);letter-spacing:-.03em}
+.b-work .flag{background:var(--danger-bg);border-block:1px solid #c77b7b;padding:12px}
+.b-work .keyvals{margin-top:8px}
+.phone-tail{border-top:1px solid var(--line);background:var(--page)}
+@media(min-width:621px){.b-head .btn{white-space:nowrap}}
+@media(max-width:800px){
+  .split{grid-template-columns:1fr}
+  .rail{gap:12px;padding:12px 20px}
+  .rail nav{flex-direction:row;flex-wrap:wrap}
+  .rail nav span{padding:6px 8px}
+}
+@media(max-width:640px){
+  .public-grid{grid-template-columns:1fr}
+  .public-status,.stages-panel{padding:20px}
+  .public-status h2{font-size:32px}
+  .b-head,.roster{padding-inline:12px}
+  .alerts{margin-inline:12px}
+  .roster-head{display:none}
+  .record{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;padding:10px 8px}
+  .record span:nth-child(2),.record time{text-align:right}
+  .record time::before{content:"Hedef ";font-family:var(--body);font-size:12px;font-weight:700}
+}
+
+</style>
+</head>
+<body>
+  <main class="assembly">
+    <header class="gallery-nav">
+      <div><h1>Sipariş listesi</h1><p>Yön B · Statik ekran taslağı</p></div>
+      <nav aria-label="Taslak ekranları"><a href="#patron">Patron</a><a href="#musteri">Müşteri</a><a href="#is-listesi">İş listesi</a><a href="#is-ekrani">İş ekranı</a></nav>
+    </header>
+
+    <section id="patron" class="screen">
+      <p class="screen-caption" style="margin-top:20px">Patron · web</p>
+      <div class="split">
+        <header class="rail">
+          <span class="brand"><span class="brand-mark" aria-hidden="true">nt.</span><b>Nova Treyler</b></span>
+          <nav aria-label="Örnek patron menüsü"><span aria-current="page">Pano</span><span>Siparişler</span><span>Raporlar</span></nav>
+        </header>
+        <div class="b-panel">
+          <header class="b-head">
+            <div><h2>Üretim panosu</h2><p class="meta">8 üretim kuyruğunda · 1 teslime hazır</p></div>
+            <button type="button" class="btn primary" aria-disabled="true">Yeni sipariş</button>
+          </header>
+          <p class="alerts"><strong>1 iş istasyonda gecikiyor</strong><a href="#geciken">Kaynak · D-2026-017</a></p>
+          <div class="roster">
+            <div class="roster-head" aria-hidden="true"><span>Sipariş</span><span>İstasyon</span><span>Durum</span><span>Hedef teslim</span></div>
+            <ul class="records" aria-label="Siparişler · geciken iş en üstte">
+              <li class="record hi" id="geciken">
+                <span><strong class="mono">D-2026-017</strong><br><span class="meta">Lowbed</span></span>
+                <span>Kaynak</span>
+                <span class="flag">Sürüyor · 2 gün gecikti</span>
+                <time datetime="2026-12-28">28.12.2026</time>
+              </li>
+              <li class="record">
+                <span><strong class="mono">D-2026-021</strong><br><span class="meta">Tenteli</span></span>
+                <span>Pres-Lazer</span>
+                <span class="">Bekliyor</span>
+                <time datetime="2026-12-11">11.12.2026</time>
+              </li>
+              <li class="record">
+                <span><strong class="mono">D-2026-014</strong><br><span class="meta">Damperli</span></span>
+                <span>Teslime Hazır</span>
+                <span class="">Teslime hazır</span>
+                <time datetime="2026-12-14">14.12.2026</time>
+              </li>
+              <li class="record">
+                <span><strong class="mono">D-2026-012</strong><br><span class="meta">Tenteli</span></span>
+                <span>Kaynak</span>
+                <span class="">Tamir · bekliyor</span>
+                <time datetime="2026-12-16">16.12.2026</time>
+              </li>
+              <li class="record">
+                <span><strong class="mono">D-2026-020</strong><br><span class="meta">Lowbed</span></span>
+                <span>Son Kontrol</span>
+                <span class="">Bekliyor</span>
+                <time datetime="2026-12-16">16.12.2026</time>
+              </li>
+              <li class="record">
+                <span><strong class="mono">D-2026-016</strong><br><span class="meta">Tenteli</span></span>
+                <span>Montaj</span>
+                <span class="">Sürüyor</span>
+                <time datetime="2026-12-18">18.12.2026</time>
+              </li>
+              <li class="record">
+                <span><strong class="mono">D-2026-018</strong><br><span class="meta">Tenteli</span></span>
+                <span>Kumlama</span>
+                <span class="">Sürüyor</span>
+                <time datetime="2026-12-21">21.12.2026</time>
+              </li>
+              <li class="record">
+                <span><strong class="mono">D-2026-015</strong><br><span class="meta">Damperli</span></span>
+                <span>Boya</span>
+                <span class="">Bekliyor</span>
+                <time datetime="2027-01-04">04.01.2027</time>
+              </li>
+              <li class="record">
+                <span><strong class="mono">D-2026-019</strong><br><span class="meta">Damperli</span></span>
+                <span>Kaynak</span>
+                <span class="">Bekliyor</span>
+                <time datetime="2027-01-05">05.01.2027</time>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="musteri" class="screen">
+      <p class="screen-caption">Müşteri · web</p>
+      <div class="public">
+        <header class="public-head"><span class="brand"><span class="brand-mark" aria-hidden="true">nt.</span><b>Nova Treyler</b></span><span>Sipariş takip</span></header>
+        <div class="public-grid">
+          <div class="public-status">
+            <h2>Dorseniz kaynakta</h2>
+            <p><span class="meta">Hedef teslim</span><br><strong><time datetime="2026-12-28">28 Aralık 2026</time></strong></p>
+            <div class="track-input">
+              <label for="track-code">Takip kodu</label>
+              <div class="query"><input id="track-code" value="TK-7QXM-4HRA-9KDE" readonly spellcheck="false"><button type="button" class="btn primary" aria-disabled="true">Sorgula</button></div>
+            </div>
+          </div>
+          <div class="stages-panel">
+            <h3>Üretim aşamaları</h3>
+            <ol class="stages-list">
+              <li><span>Sipariş alındı</span><span class="state">Tamamlandı</span></li>
+              <li><span>Pres-Lazer</span><span class="state">Tamamlandı</span></li>
+              <li aria-current="step"><span>Kaynak</span><span class="state">Şu an</span></li>
+              <li><span>Kumlama</span></li>
+              <li><span>Boya</span></li>
+              <li><span>Montaj</span></li>
+              <li><span>Son kontrol</span></li>
+              <li><span>Teslime hazır</span></li>
+              <li><span>Teslim edildi</span></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="phone-grid">
+      <section id="is-listesi" class="screen">
+        <p class="screen-caption">Usta · iş listesi</p>
+        <div class="phone">
+          <header class="b-phonehead"><p class="meta">İş listesi</p><h3>Kaynak</h3><p class="meta">3 iş</p></header>
+          <div class="phone-content">
+            <ol class="b-jobs">
+              <li>
+                <a class="job-link" href="#is-ekrani">
+                  <strong class="mono">D-2026-017 <i class="cs-arrow" aria-hidden="true"></i></strong>
+                  <span>Lowbed</span><strong class="flag">Sürüyor · 2 gün gecikti</strong>
+                </a>
+              </li>
+              <li class="job"><b class="mono">D-2026-019</b><span>Damperli · Kaynak</span><span class="meta">Bekliyor</span></li>
+              <li class="job"><b class="mono">D-2026-012</b><span>Tenteli · Kaynak Tamiri</span><span class="meta">Bekliyor</span></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="is-ekrani" class="screen" style="margin-top:0">
+        <p class="screen-caption">Usta · iş ekranı</p>
+        <div class="phone">
+          <header class="b-phonehead">
+            <a class="backlink" href="#is-listesi"><i class="cs-arrow back" aria-hidden="true"></i>İş listesi</a>
+            <h3>D-2026-017</h3><p class="meta">Lowbed · Kaynak</p>
+          </header>
+          <div class="b-work">
+            <p class="duration"><strong>9 gün</strong><span>Sürüyor</span></p>
+            <p class="flag">İstasyon hedefi 2 gün aşıldı</p>
+            <dl class="keyvals">
+              <div><dt>Başlangıç</dt><dd><time datetime="2026-11-29">29.11.2026</time></dd></div>
+              <div><dt>İstasyon hedefi</dt><dd>7 gün</dd></div>
+              <div><dt>Sonraki istasyon</dt><dd>Kumlama</dd></div>
+            </dl>
+          </div>
+          <footer class="phone-tail"><button type="button" class="btn primary" aria-disabled="true">İşi bitir</button></footer>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
