@@ -3,20 +3,28 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/kurallar"
+    "packages/kurallar",
+    "web"
   ],
   "engines": {
     "node": ">=26"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run typecheck -w web",
     "test": "node --test packages/kurallar/*.test.ts",
     "test:db": "node --test --test-isolation=none supabase/tests/database.mts",
-    "db:types": "dorse_types=$(supabase gen types typescript --schema public,dorse_private) && printf '%s\\n' \"$dorse_types\" > supabase/database.types.ts"
+    "db:types": "dorse_types=$(supabase gen types typescript --schema public,dorse_private) && printf '%s\\n' \"$dorse_types\" > supabase/database.types.ts",
+    "build": "npm run build -w web",
+    "dev": "npm run dev -w web",
+    "web:setup": "node web/setup-local.mjs",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "pg": "8.23.1",
     "supabase": "3.5.0",
     "typescript": "5.9.3"

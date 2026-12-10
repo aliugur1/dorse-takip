@@ -5,3 +5,11 @@ node_modules/
 !/docs/design/screenshots/onayli-*.png
 !/docs/design/screenshots/yon-a-*.png
 !/docs/design/screenshots/yon-b-*.png
+
+!/web/.env.example
+/web/.next/
+/web/next-env.d.ts
+/web/*.tsbuildinfo
+/test-results/
+/playwright-report/
+/tests/e2e/test-results/
