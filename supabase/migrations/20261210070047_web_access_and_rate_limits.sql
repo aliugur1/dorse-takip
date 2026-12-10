@@ -32,17 +32,8 @@ begin
     else raise exception 'islem_gecersiz';
   end case;
 
-  -- All transactions acquire counter locks in the same order. Do not create
-  -- new IP/user keys once the shared limit is exhausted.
-  insert into dorse_private.istek_sayaci as s values (p_islem, v_dakika, 'toplam', 1)
-  on conflict (islem, dakika, anahtar) do update set adet = least(s.adet + 1, v_toplam + 1)
-  returning adet into v_adet;
-  if v_adet > v_toplam then return false; end if;
-
-  if v_adet = 1 then
-    delete from dorse_private.istek_sayaci where islem = p_islem and dakika < v_dakika - interval '2 minutes';
-  end if;
-
+  -- Count the narrowest limit first, so that rejected callers never use up the
+  -- shared budget. Every transaction locks IP, then user, then total.
   -- Coalesce IPv4-mapped IPv6 and group IPv6 privacy addresses by /64.
   v_anahtar := 'ip:' || coalesce(case
     when p_ip <<= '::ffff:0:0/96'::inet then host('0.0.0.0'::inet + (p_ip - '::ffff:0:0'::inet))
@@ -54,11 +45,20 @@ begin
   returning adet into v_adet;
   if v_adet > v_ip_siniri then return false; end if;
 
-  if v_kullanici_siniri is null or p_user_id is null then return true; end if;
-  insert into dorse_private.istek_sayaci as s values (p_islem, v_dakika, 'uye:' || p_user_id, 1)
-  on conflict (islem, dakika, anahtar) do update set adet = least(s.adet + 1, v_kullanici_siniri + 1)
+  if v_kullanici_siniri is not null and p_user_id is not null then
+    insert into dorse_private.istek_sayaci as s values (p_islem, v_dakika, 'uye:' || p_user_id, 1)
+    on conflict (islem, dakika, anahtar) do update set adet = least(s.adet + 1, v_kullanici_siniri + 1)
+    returning adet into v_adet;
+    if v_adet > v_kullanici_siniri then return false; end if;
+  end if;
+
+  insert into dorse_private.istek_sayaci as s values (p_islem, v_dakika, 'toplam', 1)
+  on conflict (islem, dakika, anahtar) do update set adet = least(s.adet + 1, v_toplam + 1)
   returning adet into v_adet;
-  return v_adet <= v_kullanici_siniri;
+  if v_adet = 1 then
+    delete from dorse_private.istek_sayaci where islem = p_islem and dakika < v_dakika - interval '2 minutes';
+  end if;
+  return v_adet <= v_toplam;
 end;
 $$;
 

@@ -286,6 +286,12 @@ test("shared limits apply per IP, per anonymous user and across IPs", async () =
     assert.equal(await limit("eslestirme", 6, true, randomUUID()), 5);
     assert.equal(await limit("demo", 11, false), 10);
     assert.equal(await limit("takip", 301, true), 300);
+    // One flooding address must not use up the budget shared with everyone else.
+    await db.query("reset role");
+    await db.query("truncate dorse_private.istek_sayaci");
+    await db.query("set local role dorse_server");
+    assert.equal(await limit("takip", 400, false), 30);
+    assert.equal(await result<boolean>(db, "select dorse_private.istek_izni('takip', '198.51.100.7') as value"), true);
   } finally {
     await db.query("rollback");
     await db.end();
