@@ -17,3 +17,6 @@ node_modules/
 !/mobile/.env.example
 /mobile/.expo/
 /mobile/dist/
+
+# Written by `next dev`.
+/web/AGENTS.md
