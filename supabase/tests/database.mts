@@ -143,6 +143,8 @@ test("local Supabase database", async t => {
     for (const table of tables) await reject(client, "42501", `select * from public.${table}`);
     await login(boss);
     assert.deepEqual((await client.query("select id from public.atolye")).rows, [{ id }]);
+    assert.equal((await client.query("select id from public.uye where id = $1", [pressMember.uye_id])).rowCount, 1);
+    assert.equal((await client.query("select id from public.uye where id = $1", [other.uye_id])).rowCount, 0);
     assert.ok((await client.query("select id from public.musteri where atolye_id = $1", [id])).rowCount);
     assert.equal((await client.query("select id from public.musteri where atolye_id = $1", [foreignId])).rowCount, 0);
     for (const table of tables) await reject(client, "42501", `delete from public.${table}`);
@@ -155,7 +157,7 @@ test("local Supabase database", async t => {
     assert.deepEqual((await client.query("select id from public.uye")).rows, [{ id: pressMember.uye_id }]);
     assert.equal((await client.query("select * from public.siparis where id = $1", [orderId])).rowCount, 1);
     for (const table of ["musteri", "olay"]) assert.equal((await client.query(`select * from public.${table}`)).rowCount, 0);
-    for (const table of ["takip_anahtari", "demo_eslesme", "oturum_uyesi"]) await reject(client, "42501", `select * from dorse_private.${table}`);
+    for (const table of ["takip_anahtari", "demo_eslesme", "oturum_uyesi", "istek_sayaci"]) await reject(client, "42501", `select * from dorse_private.${table}`);
     await reject(client, "42501", demo, boss, null);
     await reject(server, "42501", "select * from public.siparis");
     await reject(server, "42501", "select * from dorse_private.takip_anahtari");
@@ -266,4 +268,26 @@ test("local Supabase database", async t => {
     assert.equal((await client.query("select * from public.hata_kaydi where siparis_id = $1", [orderId])).rowCount, 2);
     assert.equal((await client.query("select * from public.olay where siparis_id = $1", [orderId])).rowCount, 3);
   });
+});
+
+test("shared limits apply per IP, per anonymous user and across IPs", async () => {
+  const db = session();
+  await db.connect();
+  try {
+    await db.query("begin");
+    await db.query("truncate dorse_private.istek_sayaci");
+    await db.query("grant dorse_server to current_user with set true, inherit false");
+    await db.query("set local role dorse_server");
+    // A single statement keeps all attempts inside the same minute.
+    const limit = (operation: string, count: number, spread: boolean, userId: string | null = null) =>
+      result<number>(db, `select count(*)::int as value from generate_series(1, $2::integer) i
+        where dorse_private.istek_izni($1, '192.0.2.1'::inet + case when $3 then i::bigint else 0 end, $4)`,
+        operation, count, spread, userId);
+    assert.equal(await limit("eslestirme", 6, true, randomUUID()), 5);
+    assert.equal(await limit("demo", 11, false), 10);
+    assert.equal(await limit("takip", 301, true), 300);
+  } finally {
+    await db.query("rollback");
+    await db.end();
+  }
 });

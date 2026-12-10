@@ -19,6 +19,18 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"istek_sayaci": {
+                  Row: {
+                    "adet": number,"anahtar": string,"dakika": string,"islem": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adet": number,"anahtar": string,"dakika": string,"islem": string
+                  }
+                  Update: {
+                    "adet"?: number,"anahtar"?: string,"dakika"?: string,"islem"?: string
+                  }
+                  Relationships: []
                 },"takip_anahtari": {
                   Row: {
                     "atolye_id": string,"siparis_id": string,"takip_ozeti": string
@@ -52,6 +64,9 @@ export type Database = {
                            },
 "demo_eslestir":
 { Args: { "p_kod_ozeti": string,"p_rol": Database["public"]['Enums']["uye_rolu"],"p_user_id": string,"p_uzmanlik"?: Database["public"]['Enums']["uzmanlik"] }; Returns: Json
+                           },
+"istek_izni":
+{ Args: { "p_ip": unknown,"p_islem": string,"p_user_id"?: string }; Returns: boolean
                            },
 "kilitli_uye":
 { Args: { "p_user_id": string }; Returns: Database["public"]['Tables']["uye"]['Row']
