@@ -7,17 +7,18 @@ import { Client } from "pg";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const cli = fileURLToPath(new URL("../node_modules/.bin/supabase", import.meta.url));
 const destination = new URL("./.env.local", import.meta.url);
+const mobile = new URL("../mobile/.env.local", import.meta.url);
 const temporary = new URL("./.env.local." + randomBytes(8).toString("hex"), import.meta.url);
 
 async function setup() {
   const status = JSON.parse(execFileSync(cli, ["status", "-o", "json"], {
     cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   }));
-  const key = status.PUBLISHABLE_KEY ?? status.ANON_KEY;
+  const key = status.PUBLISHABLE_KEY;
   const api = new URL(status.API_URL);
   const database = new URL(status.DB_URL);
   const loopback = new Set(["127.0.0.1", "localhost", "[::1]"]);
-  if (!key || !loopback.has(api.hostname) || !loopback.has(database.hostname)) {
+  if (!key?.startsWith("sb_publishable_") || !loopback.has(api.hostname) || !loopback.has(database.hostname)) {
     throw new Error("Yerel Supabase adresi ve herkese açık API anahtarı gerekli.");
   }
 
@@ -41,6 +42,14 @@ async function setup() {
     await admin.query("alter role dorse_server password '" + password + "'");
     await admin.query("commit");
     await rename(temporary, destination);
+    const emulatorApi = new URL(api.origin);
+    emulatorApi.hostname = "10.0.2.2";
+    await writeFile(mobile, [
+      "EXPO_PUBLIC_SUPABASE_URL=" + emulatorApi.origin,
+      "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" + key,
+      "EXPO_PUBLIC_DORSE_API_URL=http://10.0.2.2:3000",
+      "",
+    ].join("\n"), { mode: 0o600 });
   } finally {
     await admin.end();
     await unlink(temporary).catch(() => {});
@@ -49,7 +58,7 @@ async function setup() {
 
 try {
   await setup();
-  console.log("web/.env.local hazır.");
+  console.log("web/.env.local ve mobile/.env.local hazır.");
 } catch {
   console.error("Yerel web kurulumu tamamlanamadı. Supabase yığınını ve migration’ları kontrol edin, ardından komutu tekrar çalıştırın.");
   process.exitCode = 1;

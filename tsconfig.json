@@ -17,6 +17,7 @@
   "include": [
     "packages/kurallar/*.ts",
     "supabase/**/*.mts",
+    "mobile/src/domain.test.ts",
     "supabase/database.types.ts"
   ]
 }

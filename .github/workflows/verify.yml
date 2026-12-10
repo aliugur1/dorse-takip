@@ -12,7 +12,8 @@ jobs:
           node-version: '26'
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
+      - name: Type-check rules, database, web, and mobile
+        run: npm run typecheck
       - run: npm test
       - run: npm run build
   database:

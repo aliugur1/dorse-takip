@@ -4,20 +4,23 @@
   "type": "module",
   "workspaces": [
     "packages/kurallar",
-    "web"
+    "web",
+    "mobile"
   ],
   "engines": {
     "node": ">=26"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && npm run typecheck -w web",
-    "test": "node --test packages/kurallar/*.test.ts",
+    "typecheck": "tsc --noEmit && npm run typecheck -w web && npm run typecheck -w mobile",
+    "test": "node --test packages/kurallar/*.test.ts mobile/src/*.test.ts",
     "test:db": "node --test --test-isolation=none supabase/tests/database.mts",
     "db:types": "dorse_types=$(supabase gen types typescript --schema public,dorse_private) && printf '%s\\n' \"$dorse_types\" > supabase/database.types.ts",
     "build": "npm run build -w web",
     "dev": "npm run dev -w web",
     "web:setup": "node web/setup-local.mjs",
-    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts"
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "mobile:android": "node mobile/start-local.mjs android",
+    "mobile:lan": "node mobile/start-local.mjs lan"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

@@ -1,0 +1,48 @@
+import { StyleSheet } from "react-native";
+import { atolye } from "@dorse-takip/kurallar";
+
+export const palette = {
+  page: atolye.renkler.zemin, ink: atolye.renkler.murekkep, yellow: atolye.renkler.vurgu,
+  paper: "#fff", line: "#c0c5be", control: "#747d75", muted: "#50565a",
+  danger: "#a51e24", dangerBg: "#fff0ef", dangerLine: "#bd7778", plate: "#e9ece6",
+};
+
+export const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.page },
+  centered: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 14 },
+  scroll: { flexGrow: 1 },
+  head: { backgroundColor: palette.paper, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 13,
+    borderBottomWidth: 1, borderColor: palette.line, gap: 6 },
+  title: { fontFamily: "Archivo", fontWeight: "800", fontSize: 26, color: palette.ink, letterSpacing: -0.55 },
+  text: { fontFamily: "Manrope", fontWeight: "600", fontSize: 15, color: palette.ink },
+  meta: { color: palette.muted, fontSize: 14 },
+  error: { color: palette.danger, fontWeight: "800" },
+  strong: { fontWeight: "800" },
+  mono: { fontFamily: "JetBrainsMono", fontWeight: "700" },
+  body: { paddingHorizontal: 20, paddingTop: 16, gap: 12 },
+  footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20, marginTop: "auto", gap: 8 },
+  field: { gap: 6 },
+  input: { minHeight: 56, paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1,
+    borderColor: palette.control, borderRadius: 8, backgroundColor: palette.paper },
+  button: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 14, alignItems: "center",
+    justifyContent: "center", borderRadius: 8, borderWidth: 1, borderColor: palette.ink, backgroundColor: palette.yellow },
+  secondary: { backgroundColor: palette.paper },
+  disabled: { opacity: 0.6 },
+  pressed: { transform: [{ translateY: 1 }] },
+  buttonText: { fontSize: 16, fontWeight: "800", textAlign: "center" },
+  back: { minHeight: 56, alignSelf: "flex-start", justifyContent: "center", marginTop: -10 },
+  backText: { textDecorationLine: "underline" },
+  jobCard: { minHeight: 56, borderWidth: 1, borderColor: palette.line, borderRadius: 8,
+    padding: 12, backgroundColor: palette.paper, marginBottom: 6, gap: 3 },
+  lateCard: { backgroundColor: palette.dangerBg, borderColor: palette.dangerLine },
+  jobRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  list: { paddingHorizontal: 20, paddingBottom: 20 },
+  sectionTitle: { fontFamily: "Archivo", fontSize: 16, fontWeight: "800", marginTop: 16, marginBottom: 6 },
+  figure: { fontFamily: "Archivo", fontWeight: "800", fontSize: 36, letterSpacing: -0.9 },
+  detailRow: { flexDirection: "row", justifyContent: "space-between", gap: 8, paddingVertical: 7,
+    borderBottomWidth: 1, borderColor: palette.line },
+  overlay: { flex: 1, backgroundColor: "#13161b70", justifyContent: "center", padding: 20 },
+  menu: { maxHeight: "90%", backgroundColor: palette.paper, borderRadius: 12, padding: 16 },
+  menuItem: { minHeight: 56, borderBottomWidth: 1, borderColor: palette.line, justifyContent: "center", paddingHorizontal: 12 },
+  selected: { backgroundColor: palette.plate },
+});
