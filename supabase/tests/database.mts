@@ -248,6 +248,34 @@ test("local Supabase database", async t => {
     assert.equal((await client.query("select * from public.is_kaydi where id = $1", [job.id])).rowCount, 0);
   });
 
+  await t.test("derives transitions and error records from locked database state", async () => {
+    const fixture = await result<Order>(server, createOrder, boss, 0, randomUUID(), 3, null, "Kalite testi");
+    const target = fixture.siparis_id;
+    await admin.query(`update public.siparis set durum = 'boyada', istasyon = 'boya',
+      bekleyen_uzmanlik = 'boya', musteri_asama = 'boyada' where id = $1`, [target]);
+    const reportId = randomUUID();
+    const report = (input: object, request = reportId) =>
+      result(server, command, painter, target, 0, 0, null, request, "kaynak_hatasi_bildir", input);
+    await assert.rejects(report({ ok: true, aciklama: " \t\n" }), { message: "aciklama_zorunlu" });
+    await assert.rejects(report({ ok: true, aciklama: { forged: true } }), { message: "aciklama_zorunlu" });
+    const outcome = await report({
+      ok: true, aciklama: "  Dikiş açık  ", siparis: { durum: "teslim_edildi", montajIsiVar: false },
+    });
+    assert.deepEqual(outcome, { siparis_id: target, surum: 1 });
+    assert.deepEqual(await report({ ok: false, aciklama: "Dikiş açık" }), outcome);
+    await assert.rejects(report({ ok: true, aciklama: "Farklı hata" }), { message: "istek_id_cakismasi" });
+    assert.deepEqual((await admin.query(`select durum, montaj_isi_var, musteri_asama from public.siparis where id = $1`, [target])).rows,
+      [{ durum: "kaynak_tamirinde", montaj_isi_var: true, musteri_asama: "boyada" }]);
+    assert.deepEqual((await admin.query(`select tur, hedef_istasyon, aciklama from public.hata_kaydi where siparis_id = $1`, [target])).rows,
+      [{ tur: "kaynak", hedef_istasyon: "kaynak_tamiri", aciklama: "Dikiş açık" }]);
+    await businessReject(server, "acik_is_yok", command, weld, target, 0, 1, null, randomUUID(), "tamiri_bitir", { ok: true });
+    await result(server, command, weld, target, 0, 1, null, randomUUID(), "ise_basla", { ok: true });
+    const job = await result<string>(admin, "select id as value from public.is_kaydi where siparis_id = $1 and bitis is null", target);
+    await businessReject(server, "olay_gecersiz", command, weld, target, 0, 2, job, randomUUID(), "isi_bitir", { ok: true });
+    await result(server, command, weld, target, 0, 2, job, randomUUID(), "tamiri_bitir", { ok: true });
+    assert.equal(await result(admin, "select durum as value from public.siparis where id = $1", target), "boyada");
+  });
+
   await t.test("filters control, repair and child rows by the current queue", async () => {
     await admin.query(`update public.siparis set durum = 'kaynak_tamirinde', istasyon = 'kaynak_tamiri',
       bekleyen_uzmanlik = 'kaynak', musteri_asama = 'boyada' where id = $1`, [orderId]);

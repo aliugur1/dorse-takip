@@ -18,7 +18,8 @@ async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
-test("patron order, one-time mobile pairing, Pres-Lazer and public tracking", async ({ page, browser, request }, info) => {
+test("patron order, one-time mobile pairing, production matrix and public tracking", async ({ page, browser, request }, info) => {
+  test.setTimeout(90_000);
   const errors: string[] = [];
   const capture = (target: Page) => {
     target.on("pageerror", (error) => errors.push(error.message));
@@ -121,5 +122,73 @@ test("patron order, one-time mobile pairing, Pres-Lazer and public tracking", as
   expect(customer.url()).not.toContain(orderCode);
   await fits(customer);
   await publicContext.close();
+  const members = new Map([["pres_lazer", mobile]]);
+  for (const station of ["kaynak", "kumlama", "boya", "montaj", "son_kontrol", "secondInspector"]) {
+    const issued = await page.request.post("/api/telefon", { data: {} });
+    expect(issued.status()).toBe(200);
+    const actor = station === "secondInspector" ? secondMobile : await mobileHeaders();
+    const control = station === "son_kontrol" || station === "secondInspector";
+    const enrollment = await request.post("/api/eslestirme", { headers: actor, data: {
+      kod: (await issued.json()).kod,
+      rol: control ? "kontrolcu" : "usta",
+      uzmanlik: control ? null : station,
+    } });
+    expect(enrollment.status()).toBe(200);
+    members.set(station, actor);
+  }
+
+  let version = finishResult.surum;
+  async function action(actor: string, tur: string, extra = {}, status = 200) {
+    const data = { ...start, surum: version, tur, istek_id: randomUUID(), ...extra };
+    const response = actor === "patron" ? await page.request.post("/api/komut", { data })
+      : await request.post("/api/komut", { headers: members.get(actor)!, data });
+    const result = await response.json();
+    expect(response.status(), JSON.stringify(result)).toBe(status);
+    if (status === 200) expect(result.surum).toBe(++version);
+    return data;
+  }
+  async function visit(actor: string, finish = "isi_bitir") {
+    await action(actor, "ise_basla");
+    await action(actor, finish);
+  }
+  async function inspect(sonuc: string) {
+    await action("son_kontrol", "ise_basla");
+    await action("son_kontrol", "kontrol_sonucu_gir", { sonuc, aciklama: "Kontrol düzeltmesi" });
+  }
+
+  await action("patron", "teslim_et", {}, 409);
+  await action("boya", "ise_basla", {}, 403);
+  await action("kaynak", "isi_bitir", {}, 409);
+  await visit("kaynak");
+  await visit("kumlama");
+  await action("boya", "kaynak_hatasi_bildir", { aciklama: "  " }, 400);
+  const report = await action("boya", "kaynak_hatasi_bildir", { aciklama: "Kaynak dikişi" });
+  const conflict = await request.post("/api/komut", { headers: members.get("boya")!,
+    data: { ...report, aciklama: "Farklı dikiş" } });
+  expect(conflict.status()).toBe(409);
+  const repair = await request.post("/api/takip", { data: { kod: orderCode } });
+  expect(await repair.json()).toEqual({ musteri_asama: "boyada", kalite_duzeltmesi: true, hedef_teslim: null });
+  await visit("kaynak", "tamiri_bitir");
+  await action("boya", "ise_basla");
+  await action("boya", "kaynak_hatasi_bildir", { aciklama: "Kaynak dikişi" }, 409);
+  await action("boya", "isi_bitir");
+  await visit("montaj");
+  await action("son_kontrol", "ise_basla");
+  await action("son_kontrol", "ise_basla", {}, 409);
+  await action("secondInspector", "kontrol_sonucu_gir", { sonuc: "hata_yok" }, 403);
+  await action("son_kontrol", "kontrol_sonucu_gir", { sonuc: "kaynak" }, 400);
+  await action("son_kontrol", "kontrol_sonucu_gir", { sonuc: "kaynak", aciklama: "Dikişi düzelt" });
+  await visit("kaynak", "tamiri_bitir");
+  await visit("boya");
+  await inspect("boya");
+  await visit("boya");
+  await inspect("montaj");
+  await visit("montaj");
+  await inspect("hata_yok");
+  await action("son_kontrol", "teslim_et", {}, 403);
+  await action("patron", "teslim_et");
+  const delivered = await request.post("/api/takip", { data: { kod: orderCode } });
+  expect(await delivered.json()).toEqual({ musteri_asama: "teslim_edildi", kalite_duzeltmesi: false, hedef_teslim: null });
+  await action("patron", "teslim_et", {}, 409);
   expect(errors).toEqual([]);
 });

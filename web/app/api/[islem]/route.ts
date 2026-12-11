@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { DatabaseError } from "pg";
-import { atolye, gecis, yeniSiparis, type Uye } from "@dorse-takip/kurallar";
+import { atolye, gecis, yeniSiparis, type Olay, type Uye } from "@dorse-takip/kurallar";
 import { browserSession, membership, requestSession } from "../../../lib/auth";
 import { dbResult, dbRows } from "../../../lib/db";
 import { localDay } from "../../../lib/display";
@@ -126,50 +126,62 @@ type Session = NonNullable<Awaited<ReturnType<typeof requestSession>>>;
 type Member = NonNullable<Awaited<ReturnType<typeof membership>>>;
 
 async function command(body: Body, { client, user }: Session & { user: NonNullable<Session["user"]> }, member: Member) {
-  const { siparis_id, istek_id, surum, demo_nesli, tur } = body;
+  const { siparis_id, istek_id, surum, demo_nesli, tur, sonuc } = body;
   if (!uuid(siparis_id) || !uuid(istek_id) || !counter(surum)
-    || !(demo_nesli === null || counter(demo_nesli)) || !(tur === "ise_basla" || tur === "isi_bitir")) return invalid();
-  if (member.rol !== "usta" || !member.uzmanlik) return forbidden();
+    || !(demo_nesli === null || counter(demo_nesli))) return invalid();
+
+  const zaman = new Date().toISOString();
+  const aciklama = text(body.aciklama, 1000);
+  if (aciklama.includes("\0") || /[\uD800-\uDFFF]/u.test(aciklama)) return invalid();
+  let event: Olay;
+  switch (tur) {
+    case "ise_basla": case "isi_bitir": case "tamiri_bitir":
+      event = { tur, zaman };
+      break;
+    case "kaynak_hatasi_bildir":
+      if (!aciklama) return fail(400, "aciklama_zorunlu", "Hata açıklaması girin.");
+      event = { tur, zaman, aciklama };
+      break;
+    case "kontrol_sonucu_gir":
+      if (sonuc !== "hata_yok" && sonuc !== "kaynak" && sonuc !== "boya" && sonuc !== "montaj") return invalid();
+      if (sonuc !== "hata_yok" && !aciklama) return fail(400, "aciklama_zorunlu", "Hata açıklaması girin.");
+      event = { tur, zaman, sonuc, aciklama: sonuc === "hata_yok" ? undefined : aciklama };
+      break;
+    case "teslim_et":
+      event = { tur, zaman, teslimTarihi: localDay(zaman) };
+      break;
+    default:
+      return invalid();
+  }
+
   const { data: order, error } = await client.from("siparis").select("*").eq("id", siparis_id).maybeSingle();
   if (error) throw error;
-  const apply = (openId: string | null, change: unknown) => dbResult(
+  const intent = event.tur === "kontrol_sonucu_gir" ? { sonuc: event.sonuc, aciklama: event.aciklama }
+    : event.tur === "kaynak_hatasi_bildir" ? { aciklama: event.aciklama } : {};
+  const apply = (openId: string | null, ok: boolean) => dbResult(
     "select dorse_private.komut_uygula($1,$2,$3,$4,$5,$6,$7,$8) as value",
-    user.id, siparis_id, demo_nesli, surum, openId, istek_id, tur, change);
+    user.id, siparis_id, demo_nesli, surum, openId, istek_id, event.tur, { ...intent, ok });
 
-  if (!order || order.surum !== surum) {
-    try {
-      return reply(await apply(null, null));
-    } catch (cause) {
-      // A successful finish can remove the order from this worker's RLS view.
-      if (!order && cause instanceof DatabaseError && cause.code === "P0001") {
-        if (cause.message === "surum_uyusmuyor" || cause.message === "siparis_bulunamadi") {
-          return fail(409, "kuyruk_degisti", "İş kuyruğunu yenileyin.");
-        }
-        if (cause.message === "olay_gecersiz" || cause.message === "acik_is_uyusmuyor") return forbidden();
-      }
-      throw cause;
-    }
-  }
+  if (!order || order.surum !== surum) return reply(await apply(null, false));
   const { data: job, error: jobError } = await client.from("is_kaydi").select("*")
     .eq("siparis_id", siparis_id).is("bitis", null).maybeSingle();
   if (jobError) throw jobError;
 
-  const worker: Uye = { id: member.id, atolyeId: member.atolye_id, aktif: member.aktif,
-    rol: "usta", uzmanlik: member.uzmanlik };
+  const identity = { id: member.id, atolyeId: member.atolye_id, aktif: member.aktif };
+  const worker: Uye = member.rol === "usta"
+    ? { ...identity, rol: member.rol, uzmanlik: member.uzmanlik! }
+    : { ...identity, rol: member.rol };
   const change = gecis({
     id: order.id, atolyeId: order.atolye_id, durum: order.durum, montajIsiVar: order.montaj_isi_var,
     musteriAsama: order.musteri_asama, teslimTarihi: order.teslim_tarihi,
   }, job && {
     id: job.id, atolyeId: job.atolye_id, siparisId: job.siparis_id,
     istasyon: job.istasyon, uyeId: job.uye_id, bitis: job.bitis,
-  }, worker, { tur, zaman: new Date().toISOString() });
-  if (change.ok) return reply(await apply(job?.id ?? null, change));
-
+  }, worker, event);
   try {
-    return reply(await apply(job?.id ?? null, null));
+    return reply(await apply(job?.id ?? null, change.ok));
   } catch (cause) {
-    if (cause instanceof DatabaseError && cause.message === "olay_gecersiz") {
-      if (change.neden === "yetki_yok" || change.neden === "is_baska_uyede") return forbidden();
+    if (!change.ok && cause instanceof DatabaseError && cause.message === "olay_gecersiz") {
       return fail(409, change.neden, "İşin güncel durumunu kontrol edin.");
     }
     throw cause;
@@ -189,6 +201,7 @@ function databaseFailure(error: DatabaseError) {
     case "surum_uyusmuyor": case "demo_nesli_uyusmuyor": case "acik_is_uyusmuyor": case "acik_is_var":
     case "acik_is_yok": case "istek_id_cakismasi": case "siparis_bulunamadi":
       return fail(409, error.message, "Güncel durumu yükleyip tekrar deneyin.");
+    case "aciklama_zorunlu": return fail(400, error.message, "Hata açıklaması girin.");
     case "olay_gecersiz": case "siparis_gecersiz": case "musteri_secimi_gecersiz": return invalid();
     default: return null;
   }
