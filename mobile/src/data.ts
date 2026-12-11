@@ -2,7 +2,7 @@ import "react-native-url-polyfill/auto";
 import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import type { Database } from "../../supabase/database.types";
-import type { ApiIssue, Command, Member, Order } from "./domain";
+import type { ApiIssue, Command, Member, MobileRole, Order } from "./domain";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -140,9 +140,17 @@ export async function loadOrders(atolyeId: string): Promise<Order[]> {
   }
 }
 
-export async function sendCommand(command: Command) {
+async function accessToken() {
   const { data: { session }, error } = await client().auth.getSession();
   if (error) throw authError(error);
   if (!session) throw new DataError(401);
-  await post("komut", command, session.access_token);
+  return session.access_token;
+}
+
+export async function sendCommand(command: Command) {
+  await post("komut", command, await accessToken());
+}
+
+export async function switchRole(role: MobileRole, generation: number) {
+  await post("rol", { rol: role.rol, uzmanlik: role.uzmanlik, demo_nesli: generation }, await accessToken());
 }

@@ -2,7 +2,7 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-  
+
   "dorse_private": {
           Tables: {
             "demo_eslesme": {
@@ -17,7 +17,7 @@ export type Database = {
                     "atolye_id"?: string,"bitis"?: string,"demo_nesli"?: number,"kod_ozeti"?: string
                   }
                   Relationships: [
-                    
+
                   ]
                 },"istek_sayaci": {
                   Row: {
@@ -30,7 +30,9 @@ export type Database = {
                   Update: {
                     "adet"?: number,"anahtar"?: string,"dakika"?: string,"islem"?: string
                   }
-                  Relationships: []
+                  Relationships: [
+
+                  ]
                 },"takip_anahtari": {
                   Row: {
                     "atolye_id": string,"siparis_id": string,"takip_ozeti": string
@@ -43,7 +45,7 @@ export type Database = {
                     "atolye_id"?: string,"siparis_id"?: string,"takip_ozeti"?: string
                   }
                   Relationships: [
-                    
+
                   ]
                 }
           }
@@ -54,7 +56,7 @@ export type Database = {
                   }
                   ComputedFields: never
                   Relationships: [
-                    
+
                   ]
                 }
           }
@@ -64,6 +66,9 @@ export type Database = {
                            },
 "demo_eslestir":
 { Args: { "p_kod_ozeti": string,"p_rol": Database["public"]['Enums']["uye_rolu"],"p_user_id": string,"p_uzmanlik"?: Database["public"]['Enums']["uzmanlik"] }; Returns: Json
+                           },
+"demo_rol_degistir":
+{ Args: { "p_demo_nesli": number,"p_rol": Database["public"]['Enums']["uye_rolu"],"p_user_id": string,"p_uzmanlik": Database["public"]['Enums']["uzmanlik"] }; Returns: Json
                            },
 "istek_izni":
 { Args: { "p_ip": unknown,"p_islem": string,"p_user_id"?: string }; Returns: boolean
@@ -111,7 +116,7 @@ export type Database = {
                     "demo_bitis"?: string | null,"demo_nesli"?: number,"id"?: string
                   }
                   Relationships: [
-                    
+
                   ]
                 },"hata_kaydi": {
                   Row: {
@@ -382,7 +387,7 @@ export type CompositeTypes<
 export const Constants = {
   "dorse_private": {
           Enums: {
-            
+
           }
         },"public": {
           Enums: {

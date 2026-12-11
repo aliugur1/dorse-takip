@@ -122,26 +122,33 @@ test("patron order, one-time mobile pairing, production matrix and public tracki
   expect(customer.url()).not.toContain(orderCode);
   await fits(customer);
   await publicContext.close();
-  const members = new Map([["pres_lazer", mobile]]);
-  for (const station of ["kaynak", "kumlama", "boya", "montaj", "son_kontrol", "secondInspector"]) {
-    const issued = await page.request.post("/api/telefon", { data: {} });
-    expect(issued.status()).toBe(200);
-    const actor = station === "secondInspector" ? secondMobile : await mobileHeaders();
-    const control = station === "son_kontrol" || station === "secondInspector";
-    const enrollment = await request.post("/api/eslestirme", { headers: actor, data: {
-      kod: (await issued.json()).kod,
-      rol: control ? "kontrolcu" : "usta",
-      uzmanlik: control ? null : station,
-    } });
-    expect(enrollment.status()).toBe(200);
-    members.set(station, actor);
-  }
+  const issued = await page.request.post("/api/telefon", { data: {} });
+  expect(issued.status()).toBe(200);
+  const enrollment = await request.post("/api/eslestirme", { headers: secondMobile, data: {
+    kod: (await issued.json()).kod, rol: "kontrolcu",
+  } });
+  expect(enrollment.status()).toBe(200);
+  const switchTo = (uzmanlik: string | null, role = uzmanlik ? "usta" : "kontrolcu", generation = demo_nesli) =>
+    request.post("/api/rol", { headers: mobile, data: { rol: role, uzmanlik, demo_nesli: generation } });
+  expect((await switchTo(null, "patron")).status()).toBe(403);
+  expect((await switchTo("kaynak", "usta", demo_nesli + 1)).status()).toBe(409);
+  expect((await page.request.post("/api/rol", { data: { rol: "kontrolcu", demo_nesli } })).status()).toBe(403);
+  let currentRole: string | null = "pres_lazer";
 
   let version = finishResult.surum;
   async function action(actor: string, tur: string, extra = {}, status = 200) {
+    if (actor !== "patron" && actor !== "secondInspector") {
+      const expertise = actor === "son_kontrol" ? null : actor;
+      if (expertise !== currentRole) {
+        const changed = await switchTo(expertise);
+        expect(changed.status()).toBe(200);
+        expect(await changed.json()).toEqual(await paired.json());
+        currentRole = expertise;
+      }
+    }
     const data = { ...start, surum: version, tur, istek_id: randomUUID(), ...extra };
     const response = actor === "patron" ? await page.request.post("/api/komut", { data })
-      : await request.post("/api/komut", { headers: members.get(actor)!, data });
+      : await request.post("/api/komut", { headers: actor === "secondInspector" ? secondMobile : mobile, data });
     const result = await response.json();
     expect(response.status(), JSON.stringify(result)).toBe(status);
     if (status === 200) expect(result.surum).toBe(++version);
@@ -163,7 +170,7 @@ test("patron order, one-time mobile pairing, production matrix and public tracki
   await visit("kumlama");
   await action("boya", "kaynak_hatasi_bildir", { aciklama: "  " }, 400);
   const report = await action("boya", "kaynak_hatasi_bildir", { aciklama: "Kaynak dikişi" });
-  const conflict = await request.post("/api/komut", { headers: members.get("boya")!,
+  const conflict = await request.post("/api/komut", { headers: mobile,
     data: { ...report, aciklama: "Farklı dikiş" } });
   expect(conflict.status()).toBe(409);
   const repair = await request.post("/api/takip", { data: { kod: orderCode } });

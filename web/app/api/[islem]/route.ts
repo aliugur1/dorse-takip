@@ -70,15 +70,27 @@ async function openDemo(request: Request) {
   return reply({ ok: true });
 }
 
+function mobileRole({ rol, uzmanlik = null }: Body) {
+  const specializations = Object.values(atolye.istasyonlar).map<unknown>(({ uzmanlik }) => uzmanlik);
+  return (rol === "usta" && uzmanlik !== null && specializations.includes(uzmanlik))
+    || (rol === "kontrolcu" && uzmanlik === null) ? { rol, uzmanlik } : null;
+}
+
 async function pair(body: Body, userId: string) {
   const code = normalized(body.kod);
   if (!codePattern(8).test(code)) return invalidPair();
-  const { rol, uzmanlik = null } = body;
-  const specializations = Object.values(atolye.istasyonlar).map<unknown>(({ uzmanlik }) => uzmanlik);
-  if (!((rol === "usta" && uzmanlik !== null && specializations.includes(uzmanlik))
-    || (rol === "kontrolcu" && uzmanlik === null))) return forbidden();
+  const role = mobileRole(body);
+  if (!role) return forbidden();
   return reply(await dbResult("select dorse_private.demo_eslestir($1,$2,$3,$4) as value",
-    userId, pairingHash(code), rol, uzmanlik));
+    userId, pairingHash(code), role.rol, role.uzmanlik));
+}
+
+async function switchRole(body: Body, userId: string) {
+  const role = mobileRole(body);
+  if (!role) return forbidden();
+  if (!counter(body.demo_nesli)) return invalid();
+  return reply(await dbResult("select dorse_private.demo_rol_degistir($1,$2,$3,$4) as value",
+    userId, body.demo_nesli, role.rol, role.uzmanlik));
 }
 
 async function issuePairingCode(userId: string) {
@@ -250,7 +262,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ isl
       const body = await readBody(request);
       return body ? await track(body) : invalidTrack();
     }
-    if (!["demo", "telefon", "eslestirme", "komut", "siparis"].includes(islem)) {
+    if (!["demo", "telefon", "eslestirme", "rol", "komut", "siparis"].includes(islem)) {
       return fail(404, "islem_bulunamadi", "İşlem bulunamadı.");
     }
     if (islem === "demo") return !hasBearer && await readBody(request) ? await openDemo(request) : invalid();
@@ -270,6 +282,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ isl
     const body = await readBody(request);
     if (!body) return invalid();
     if (islem === "komut") return await command(body, { ...session, user: session.user }, member);
+    if (islem === "rol") return session.user.is_anonymous && member.rol !== "patron"
+      ? await switchRole(body, session.user.id) : forbidden();
     if (member.rol !== "patron") return forbidden();
     return islem === "telefon" ? await issuePairingCode(session.user.id) : await createOrder(body, session.user.id);
   } catch (error) {

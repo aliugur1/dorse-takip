@@ -3,8 +3,8 @@ import { ActivityIndicator, AppState, BackHandler, StatusBar, Text, View } from 
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { randomUUID } from "expo-crypto";
-import { abandonSession, currentConnection, DataError, loadOrders, pair, sendCommand, supabase, type Connection } from "./data";
-import { commandRecovery, commandIntent, issueLabel, pairingCode, type Command, type CommandType, type Order, type roles } from "./domain";
+import { abandonSession, currentConnection, DataError, loadOrders, pair, sendCommand, supabase, switchRole, type Connection } from "./data";
+import { commandRecovery, commandIntent, issueLabel, pairingCode, type Action, type Command, type MobileRole, type Order } from "./domain";
 import { OrderScreen, PairingScreen, QueueScreen } from "./screens";
 import { palette, styles as s } from "./styles";
 
@@ -132,12 +132,26 @@ function Workshop() {
     return () => handler.remove();
   }, [selected]);
 
-  function connect(rawCode: string, role: (typeof roles)[number]) {
+  function connect(rawCode: string, role: MobileRole) {
     const code = pairingCode(rawCode);
     if (!code) { setNotice("Web’deki 8 karakterlik eşleştirme kodunu girin."); return; }
     void run(async () => {
       setNotice("");
       await updateQueue(await pair({ kod: code, rol: role.rol, uzmanlik: role.uzmanlik }));
+    });
+  }
+
+  function changeRole(role: MobileRole) {
+    if (!connection || pending) return;
+    void run(async () => {
+      setNotice("");
+      setSelected(null);
+      setStale(true);
+      try {
+        await switchRole(role, connection.generation);
+      } finally {
+        await synchronize();
+      }
     });
   }
 
@@ -172,10 +186,10 @@ function Workshop() {
   </View>;
   if (initial) return <View style={s.centered}><ActivityIndicator color={palette.ink} /></View>;
   if (!connection) return <PairingScreen busy={busy} notice={notice} onPair={connect} />;
-  if (selectedOrder) return <OrderScreen order={selectedOrder} member={connection.member} now={now} busy={busy}
+  if (selectedOrder) return <OrderScreen key={selectedOrder.id + ":" + selectedOrder.surum} order={selectedOrder} member={connection.member} now={now} busy={busy}
     back={() => setSelected(null)} notice={notice} stale={stale} refresh={refresh} pending={Boolean(pending)}
     retry={pending?.siparis_id === selectedOrder.id ? retry : undefined}
-    submit={(type: CommandType) => execute(commandIntent(selectedOrder, connection.generation, type, randomUUID))} />;
+    submit={(action: Action) => execute(commandIntent(selectedOrder, connection.generation, action, randomUUID))} />;
   return <QueueScreen orders={orders} member={connection.member} now={now} busy={busy} notice={notice}
-    refresh={refresh} select={setSelected} retry={retry} />;
+    refresh={refresh} select={setSelected} retry={retry} changeRole={changeRole} />;
 }

@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import {
-  availableCommand, commandRecovery, commandIntent, issueLabel, pairingCode, roles, workQueue,
+  availableCommand, canReportWeldError, commandRecovery, commandIntent, issueLabel, pairingCode, roles, workQueue,
   type Member, type Order,
 } from "./domain.ts";
 
@@ -31,16 +31,26 @@ test("queue groups current work and uses shared rules for buttons", () => {
   const weld = { ...member, uzmanlik: "kaynak" } as const;
   const later: Order = { ...order, durum: "kaynakta", istasyon: "kaynak", bekleyen_uzmanlik: "kaynak", musteri_asama: "kaynakta" };
   assert.deepEqual(workQueue([order, later], weld), { running: [], waiting: [later] });
-  assert.equal(availableCommand(later, weld, now), null);
+  assert.deepEqual(availableCommand(later, weld, now), { tur: "ise_basla", nextStation: "kaynak" });
   const quality = { ...member, rol: "kontrolcu", uzmanlik: null } as const;
-  const inspection: Order = { ...later, istasyon: "son_kontrol", bekleyen_uzmanlik: null };
+  const inspection: Order = { ...later, durum: "son_kontrolde", istasyon: "son_kontrol", bekleyen_uzmanlik: null };
   assert.deepEqual(workQueue([later, inspection], quality), { running: [], waiting: [inspection] });
-  assert.equal(availableCommand(inspection, quality, now), null);
+  assert.deepEqual(availableCommand(inspection, quality, now), { tur: "ise_basla", nextStation: "son_kontrol" });
+  const inspectionOpen: Order = { ...inspection, is_kaydi: [{ ...running.is_kaydi[0], istasyon: "son_kontrol" }] };
+  assert.deepEqual(availableCommand(inspectionOpen, quality, now), { tur: "kontrol_sonucu_gir", nextStation: null });
+  assert.equal(availableCommand(inspectionOpen, { ...quality, id: "colleague" }, now), null);
+  const repair: Order = { ...later, durum: "kaynak_tamirinde", istasyon: "kaynak_tamiri",
+    is_kaydi: [{ ...running.is_kaydi[0], istasyon: "kaynak_tamiri" }] };
+  assert.deepEqual(availableCommand(repair, weld, now), { tur: "tamiri_bitir", nextStation: "boya" });
+  const paint: Order = { ...later, durum: "boyada", istasyon: "boya", bekleyen_uzmanlik: "boya" };
+  const painter: Member = { ...member, uzmanlik: "boya" };
+  assert.equal(canReportWeldError(paint, painter, now), true);
+  assert.equal(canReportWeldError({ ...paint, is_kaydi: [{ ...running.is_kaydi[0], istasyon: "boya" }] }, painter, now), false);
 });
 
 test("uncertain command retries keep the original intent and known conflicts reload", () => {
   let ids = 0;
-  const initial = commandIntent(order, 7, "ise_basla", () => String(++ids));
+  const initial = commandIntent(order, 7, { tur: "ise_basla" }, () => String(++ids));
   for (const status of [0, 429, 502]) {
     const response = commandRecovery(initial, { status });
     assert.equal(response.action, "retry");
@@ -50,6 +60,8 @@ test("uncertain command retries keep the original intent and known conflicts rel
     });
   }
   assert.equal(ids, 1);
+  const inspection = commandIntent(order, 7, { tur: "kontrol_sonucu_gir", sonuc: "kaynak", aciklama: "Dikiş" }, () => "inspection");
+  assert.deepEqual(commandRecovery(inspection, { status: 0 }).pending, inspection);
   assert.deepEqual(commandRecovery(initial, { status: 409 }), { action: "reload", pending: undefined });
   assert.deepEqual(commandRecovery(initial, { status: 401 }), { action: "session", pending: undefined });
   assert.equal(issueLabel({ status: 404, code: "eslesme_kodu_gecersiz" }), "Kod geçersiz. Web’den yeni bir kod isteyin.");

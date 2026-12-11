@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Modal, Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View, type TextStyle } from "react-native";
+import { Alert, Modal, Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View, type TextStyle } from "react-native";
 import { atolye } from "@dorse-takip/kurallar";
-import { availableCommand, openJob, roles, workQueue, type CommandType, type Member, type Order } from "./domain";
+import { availableCommand, canReportWeldError, inspectionResults, openJob, roles, workQueue, type Action, type InspectionResult, type Member, type MobileRole, type Order } from "./domain";
 import { palette, styles as s } from "./styles";
 
 const day = new Intl.DateTimeFormat("sv-SE", { timeZone: atolye.saatDilimi });
@@ -44,7 +44,7 @@ function Header({ title, meta, mono, back, disabled }: {
 }
 
 export function PairingScreen({ onPair, busy, notice }: {
-  onPair: (code: string, role: (typeof roles)[number]) => void; busy: boolean; notice: string;
+  onPair: (code: string, role: MobileRole) => void; busy: boolean; notice: string;
 }) {
   const [code, setCode] = useState("");
   const [role, setRole] = useState(roles[0]);
@@ -74,25 +74,36 @@ export function PairingScreen({ onPair, busy, notice }: {
           onPress={() => onPair(code, role)} />
       </View>
     </ScrollView>
-    <Modal transparent animationType="fade" visible={showRoles} onRequestClose={() => setShowRoles(false)}>
-      <View style={s.overlay}>
-        <View style={s.menu} accessibilityViewIsModal>
-          <ScrollView>
-            {roles.map((choice) => <Pressable key={choice.label} accessibilityRole="radio"
-              accessibilityState={{ checked: choice === role }} onPress={() => { setRole(choice); setShowRoles(false); }}
-              style={[s.menuItem, choice === role && s.selected]}><Label>{choice.label}</Label></Pressable>)}
-          </ScrollView>
-          <Button secondary title="Kapat" onPress={() => setShowRoles(false)} />
-        </View>
-      </View>
-    </Modal>
+    {showRoles && <RolePicker current={role} close={() => setShowRoles(false)} choose={(choice) => {
+      setRole(choice);
+      setShowRoles(false);
+    }} />}
   </>;
 }
 
-export function QueueScreen({ orders, member, busy, notice, refresh, select, retry, now }: {
-  orders: Order[]; member: Member; busy: boolean; notice: string; refresh: () => void;
-  select: (id: string) => void; retry?: () => void; now: Date;
+function RolePicker({ current, close, choose }: {
+  current?: MobileRole; close: () => void; choose: (role: MobileRole) => void;
 }) {
+  return <Modal transparent animationType="fade" onRequestClose={close}>
+    <View style={s.overlay}>
+      <View style={s.menu} accessibilityViewIsModal>
+        <ScrollView>
+          {roles.map((choice) => <Pressable key={choice.label} accessibilityRole="radio"
+            accessibilityState={{ checked: choice === current }} onPress={() => choose(choice)}
+            style={[s.menuItem, choice === current && s.selected]}><Label>{choice.label}</Label></Pressable>)}
+        </ScrollView>
+        <Button secondary title="Kapat" onPress={close} />
+      </View>
+    </View>
+  </Modal>;
+}
+
+export function QueueScreen({ orders, member, busy, notice, refresh, select, retry, now, changeRole }: {
+  orders: Order[]; member: Member; busy: boolean; notice: string; refresh: () => void;
+  select: (id: string) => void; retry?: () => void; now: Date; changeRole: (role: MobileRole) => void;
+}) {
+  const [showRoles, setShowRoles] = useState(false);
+  const currentRole = roles.find((role) => role.rol === member.rol && role.uzmanlik === member.uzmanlik);
   const { running, waiting } = workQueue(orders, member);
   const station = member.uzmanlik ? atolye.istasyonlar[member.uzmanlik].etiket : atolye.istasyonlar.son_kontrol.etiket;
   const sections = [{ title: "Süren iş", data: running }, { title: "Bekleyen işler", data: waiting }]
@@ -102,10 +113,11 @@ export function QueueScreen({ orders, member, busy, notice, refresh, select, ret
     <SectionList sections={sections} contentContainerStyle={s.list} stickySectionHeadersEnabled={false}
       contentInsetAdjustmentBehavior="automatic" keyExtractor={(order) => order.id}
       refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} tintColor={palette.ink} />}
-      ListHeaderComponent={notice || retry ? <View style={{ marginTop: 12, gap: 8 }}>
+      ListHeaderComponent={<View style={{ marginTop: 12, gap: 8 }}>
+        <Button secondary title="Rol değiştir" disabled={busy || Boolean(retry)} onPress={() => setShowRoles(true)} />
         <Notice text={notice} />
         {retry && <Button title="Komutu yeniden dene" disabled={busy} onPress={retry} />}
-      </View> : undefined}
+      </View>}
       ListEmptyComponent={busy ? undefined : <Label style={[s.meta, s.sectionTitle]}>Kuyrukta iş yok.</Label>}
       renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={s.sectionTitle}>{section.title}</Text>}
       renderItem={({ item }) => {
@@ -119,17 +131,27 @@ export function QueueScreen({ orders, member, busy, notice, refresh, select, ret
           {over > 0 && <Label style={s.error}>İstasyon hedefi {over} gün aşıldı</Label>}
         </Pressable>;
       }} />
+    {showRoles && <RolePicker current={currentRole} close={() => setShowRoles(false)} choose={(role) => {
+      setShowRoles(false);
+      if (role !== currentRole) changeRole(role);
+    }} />}
   </>;
 }
 
 export function OrderScreen({ order, member, now, back, notice, busy, stale, pending, submit, retry, refresh }: {
   order: Order; member: Member; now: Date; back: () => void; notice: string; busy: boolean; stale: boolean;
-  pending?: boolean; submit: (type: CommandType) => void; retry?: () => void; refresh: () => void;
+  pending?: boolean; submit: (action: Action) => void; retry?: () => void; refresh: () => void;
 }) {
   const job = openJob(order);
   const type = atolye.tipler[order.tip].etiket;
   const number = orderNo(order);
-  const command = availableCommand(order, member, now.toISOString());
+  const timestamp = now.toISOString();
+  const command = availableCommand(order, member, timestamp);
+  const report = canReportWeldError(order, member, timestamp);
+  const [form, setForm] = useState<"kaynak_hatasi_bildir" | "kontrol_sonucu_gir" | null>(null);
+
+  const startLabel = order.istasyon === "son_kontrol" ? "Kontrole başla"
+    : order.istasyon === "kaynak_tamiri" ? "Tamire başla" : "İşe başla";
   const previous = job ? age(job.baslangic, now) : 0;
   const over = previous - goal(order);
   return <>
@@ -152,17 +174,67 @@ export function OrderScreen({ order, member, now, back, notice, busy, stale, pen
         <Notice text={notice} />
       </View>
       <View style={s.footer}>
-        {order.istasyon !== "pres_lazer" ? <Label style={s.meta}>İşlemler sonraki sürümde.</Label>
-          : stale ? <Button secondary title="Kuyruğu yenile" disabled={busy} onPress={refresh} />
+        {stale ? <Button secondary title="Kuyruğu yenile" disabled={busy} onPress={refresh} />
           : retry ? <Button title="Komutu yeniden dene" disabled={busy} onPress={retry} />
           : command && !pending ? <>
             {job && command.nextStation && <Label>Sonraki istasyon <Text style={s.strong}>{atolye.istasyonlar[command.nextStation].etiket}</Text></Label>}
-            <Button title={command.tur === "ise_basla" ? "İşe başla" : "İşi bitir"} disabled={busy}
-              onPress={() => submit(command.tur)} />
+            <Button title={command.tur === "ise_basla" ? startLabel : command.tur === "tamiri_bitir" ? "Tamiri bitir"
+              : command.tur === "kontrol_sonucu_gir" ? "Kontrol sonucu gir" : "İşi bitir"} disabled={busy}
+              onPress={() => {
+                if (command.tur === "kontrol_sonucu_gir") setForm(command.tur);
+                else if (command.tur === "ise_basla" || command.tur === "isi_bitir" || command.tur === "tamiri_bitir") {
+                  submit({ tur: command.tur });
+                }
+              }} />
+            {report && <Button secondary title="Kaynak hatası bildir" disabled={busy} onPress={() => setForm("kaynak_hatasi_bildir")} />}
           </> : null}
       </View>
     </ScrollView>
+    {form && <ResultForm form={form} close={() => setForm(null)} submit={(action) => {
+      setForm(null);
+      submit(action);
+    }} />}
   </>;
+}
+
+function ResultForm({ form, close, submit }: {
+  form: "kaynak_hatasi_bildir" | "kontrol_sonucu_gir"; close: () => void; submit: (action: Action) => void;
+}) {
+  const [result, setResult] = useState<InspectionResult>();
+  const [description, setDescription] = useState("");
+  const isReport = form === "kaynak_hatasi_bildir";
+  const requiresDescription = isReport || (result !== undefined && result !== "hata_yok");
+  const explanation = description.trim();
+  const title = isReport ? "Kaynak hatası bildir" : "Kontrol sonucu";
+
+  function confirm() {
+    if (requiresDescription && !explanation) return;
+    const action: Action | undefined = isReport ? { tur: form, aciklama: explanation }
+      : result && { tur: form, sonuc: result, ...(requiresDescription ? { aciklama: explanation } : {}) };
+    if (!action) return;
+    Alert.alert(isReport ? "Hata bildirilsin mi?" : "Kontrol sonucu kaydedilsin mi?",
+      isReport ? "Sipariş kaynak tamirine gönderilecek." : inspectionResults.find(([value]) => value === result)?.[1],
+      [{ text: "Vazgeç", style: "cancel" }, { text: "Onayla", onPress: () => submit(action) }]);
+  }
+
+  return <Modal transparent animationType="fade" onRequestClose={close}>
+    <View style={s.overlay}>
+      <View style={s.menu} accessibilityViewIsModal>
+        <ScrollView keyboardShouldPersistTaps="handled">
+          <Text accessibilityRole="header" style={s.sectionTitle}>{title}</Text>
+          {!isReport && inspectionResults.map(([value, label]) => <Pressable key={value} accessibilityRole="radio"
+            accessibilityState={{ checked: result === value }} style={[s.menuItem, result === value && s.selected]}
+            onPress={() => setResult(value)}><Label>{label}</Label></Pressable>)}
+          {requiresDescription && <TextInput accessibilityLabel="Hata açıklaması" placeholder="Hata açıklaması"
+            placeholderTextColor={palette.muted} style={[s.text, s.input]} multiline maxLength={1000}
+            value={description} onChangeText={setDescription} />}
+        </ScrollView>
+        <Button title={isReport ? "Bildir" : "Sonucu kaydet"} disabled={(!isReport && !result) || (requiresDescription && !explanation)}
+          onPress={confirm} />
+        <Button secondary title="Vazgeç" onPress={close} />
+      </View>
+    </View>
+  </Modal>;
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
