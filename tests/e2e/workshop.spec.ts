@@ -14,19 +14,25 @@ async function mobileHeaders() {
   return { Authorization: "Bearer " + data.session.access_token };
 }
 
-async function ageOpenJob(orderId: string) {
+async function localDatabase<T>(action: (db: Client) => Promise<T>) {
   const connectionString = process.env.DORSE_TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
   expect(["127.0.0.1", "localhost", "[::1]"]).toContain(new URL(connectionString).hostname);
   const db = new Client({ connectionString });
   await db.connect();
   try {
+    return await action(db);
+  } finally {
+    await db.end();
+  }
+}
+
+async function ageOpenJob(orderId: string) {
+  return localDatabase(async (db) => {
     const opened = await db.query("update public.is_kaydi set baslangic = now() - interval '3 days' where siparis_id = $1 and bitis is null", [orderId]);
     expect(opened.rowCount).toBe(1);
     const aged = await db.query<{ hedef_teslim: string }>("update public.siparis set acilis_tarihi = (now() at time zone 'Europe/Istanbul')::date - 3, hedef_teslim = (now() at time zone 'Europe/Istanbul')::date - 1 where id = $1 returning hedef_teslim::text", [orderId]);
     return aged.rows[0].hedef_teslim;
-  } finally {
-    await db.end();
-  }
+  });
 }
 
 async function fits(page: Page) {
@@ -263,5 +269,39 @@ test("patron order, one-time mobile pairing, production matrix and public tracki
   await expect(afterDelivery.getByRole("heading", { name: "Teslim edildi" })).toBeVisible();
   await expect(afterDelivery.getByText("Kaynak dikişi")).toHaveCount(0);
   await afterDelivery.close();
+  const workerName = '  =1+1, "Rapor"\nSatır';
+  await localDatabase(async (db) => {
+    const visits = await db.query("update public.is_kaydi set baslangic = bitis - interval '1 day' where siparis_id = $1 and istasyon = 'boya'", [order.siparis_id]);
+    expect(visits.rowCount).toBe(3);
+    await db.query("update public.uye set ad = $1 where id = $2", [workerName, (await paired.json()).uye_id]);
+  });
+  await page.reload();
+  const detailPath = new URL(page.url()).pathname;
+  const anonymousReport = await request.get(detailPath + "/rapor/csv?tur=sure", { maxRedirects: 0 });
+  expect(anonymousReport.status()).toBe(307);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Süre raporu (CSV)" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/-sure\.csv$/);
+  const durationReport = await page.request.get(detailPath + "/rapor/csv?tur=sure");
+  expect(durationReport.headers()["cache-control"]).toBe("private, no-store");
+  expect(await durationReport.text()).toContain('"' + "'" + workerName.replaceAll('"', '""') + '"');
+
+  const summaryReport = await page.request.get(detailPath + "/rapor/csv?tur=gecikme");
+  expect(await summaryReport.text()).toContain('"Boya",3,3,1,2\r\n');
+  await page.getByRole("link", { name: "Yazdır / PDF" }).click();
+  await expect(page.getByRole("heading", { name: "İstasyon gecikme raporu" })).toBeVisible();
+  const summary = page.getByRole("table", { name: "İstasyon gecikme raporu" });
+  const paintRow = summary.getByRole("row").filter({ has: page.getByRole("cell", { name: "Boya", exact: true }) });
+  expect(await paintRow.getByRole("cell").allTextContents()).toEqual(["Boya", "3", "3", "1", "+2 gün"]);
+  await fits(page);
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "yes"; }; });
+  await page.getByRole("button", { name: "Yazdır / PDF" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "Yazdır / PDF" })).toBeHidden();
+  await expect(summary).toBeVisible();
   expect(errors).toEqual([]);
 });
