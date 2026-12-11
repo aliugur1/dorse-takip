@@ -9,6 +9,8 @@ import type { OrderResult, TrackingResult } from "../../../lib/api-types";
 
 type Body = Record<string, unknown>;
 const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+// Each byte contributes five uniformly distributed random bits.
+const randomCode = (length: number) => Array.from(randomBytes(length), (byte) => alphabet[byte & 31]).join("");
 const codePattern = (length: number) => new RegExp("^[" + alphabet + "]{" + length + "}$");
 const uuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -39,7 +41,7 @@ async function track(body: Body) {
   const input = normalized(body.kod);
   const code = input.length === 14 && input.startsWith("TK") ? input.slice(2) : input;
   if (!codePattern(12).test(code)) return invalidTrack();
-  const [result] = await dbRows<TrackingResult>("select * from dorse_private.musteri_sorgula($1)",
+  const [result] = await dbRows<TrackingResult>("select musteri_asama, kalite_duzeltmesi, hedef_teslim::text from dorse_private.musteri_sorgula($1)",
     [createHash("sha256").update(code).digest()]);
   return result ? reply(result) : invalidTrack();
 }
@@ -94,11 +96,21 @@ async function switchRole(body: Body, userId: string) {
 }
 
 async function issuePairingCode(userId: string) {
-  // Each byte contributes five uniformly distributed random bits.
-  const code = Array.from(randomBytes(8), (byte) => alphabet[byte & 31]).join("");
+  const code = randomCode(8);
   const result = await dbResult<{ kod_bitis: string }>("select dorse_private.demo_ac($1,$2) as value",
     userId, pairingHash(code));
   return reply({ kod: code.slice(0, 4) + "-" + code.slice(4), kod_bitis: result.kod_bitis });
+}
+
+async function rotateTrackingCode(body: Body, userId: string) {
+  const { siparis_id, demo_nesli, surum, istek_id } = body;
+  if (!uuid(siparis_id) || !uuid(istek_id) || !counter(surum)
+    || !(demo_nesli === null || counter(demo_nesli))) return invalid();
+  const code = randomCode(12);
+  const { yenilendi, ...result } = await dbResult<{ siparis_id: string; surum: number; yenilendi: boolean }>(
+    "select dorse_private.takip_kodu_yenile($1,$2,$3,$4,$5,$6) as value",
+    userId, siparis_id, demo_nesli, surum, istek_id, createHash("sha256").update(code).digest());
+  return reply(yenilendi ? { ...result, takip_kodu: "TK-" + code.match(/.{4}/g)!.join("-") } : result);
 }
 
 async function createOrder(body: Body, userId: string) {
@@ -262,7 +274,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ isl
       const body = await readBody(request);
       return body ? await track(body) : invalidTrack();
     }
-    if (!["demo", "telefon", "eslestirme", "rol", "komut", "siparis"].includes(islem)) {
+    if (!["demo", "telefon", "eslestirme", "rol", "komut", "siparis", "takip-yenile"].includes(islem)) {
       return fail(404, "islem_bulunamadi", "İşlem bulunamadı.");
     }
     if (islem === "demo") return !hasBearer && await readBody(request) ? await openDemo(request) : invalid();
@@ -285,6 +297,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ isl
     if (islem === "rol") return session.user.is_anonymous && member.rol !== "patron"
       ? await switchRole(body, session.user.id) : forbidden();
     if (member.rol !== "patron") return forbidden();
+    if (islem === "takip-yenile") return await rotateTrackingCode(body, session.user.id);
     return islem === "telefon" ? await issuePairingCode(session.user.id) : await createOrder(body, session.user.id);
   } catch (error) {
     const known = error instanceof DatabaseError ? databaseFailure(error) : null;

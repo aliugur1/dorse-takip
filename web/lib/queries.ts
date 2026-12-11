@@ -27,11 +27,15 @@ export async function allRows<T>(getPage: (first: number, last: number) =>
 
 export async function orderDetails(id: string) {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) notFound();
-  const { client } = await patron();
+  const { client, workshop } = await patron();
   const { data: order, error } = await client.from("siparis").select("*, musteri(ad)").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!order) notFound();
-  const jobs = await allRows((first, last) => client.from("is_kaydi").select("*, uye(ad)")
-    .eq("siparis_id", id).order("baslangic").order("id").range(first, last));
-  return { order, jobs };
+  const [jobs, errors] = await Promise.all([
+    allRows((first, last) => client.from("is_kaydi").select("*, uye(ad)")
+      .eq("siparis_id", id).order("baslangic").order("id").range(first, last)),
+    allRows((first, last) => client.from("hata_kaydi").select("*, uye(ad)")
+      .eq("siparis_id", id).order("tarih", { ascending: false }).order("id").range(first, last)),
+  ]);
+  return { order, jobs, errors, generation: workshop.demo_bitis ? workshop.demo_nesli : null };
 }

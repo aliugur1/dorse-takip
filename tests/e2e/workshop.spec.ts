@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { Client } from "pg";
 import { createClient } from "@supabase/supabase-js";
 
 process.loadEnvFile(fileURLToPath(new URL("../../web/.env.local", import.meta.url)));
@@ -11,6 +12,21 @@ async function mobileHeaders() {
   const { data, error } = await supabase.auth.signInAnonymously();
   if (error || !data.session) throw error ?? new Error("No anonymous session");
   return { Authorization: "Bearer " + data.session.access_token };
+}
+
+async function ageOpenJob(orderId: string) {
+  const connectionString = process.env.DORSE_TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+  expect(["127.0.0.1", "localhost", "[::1]"]).toContain(new URL(connectionString).hostname);
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    const opened = await db.query("update public.is_kaydi set baslangic = now() - interval '3 days' where siparis_id = $1 and bitis is null", [orderId]);
+    expect(opened.rowCount).toBe(1);
+    const aged = await db.query<{ hedef_teslim: string }>("update public.siparis set acilis_tarihi = (now() at time zone 'Europe/Istanbul')::date - 3, hedef_teslim = (now() at time zone 'Europe/Istanbul')::date - 1 where id = $1 returning hedef_teslim::text", [orderId]);
+    return aged.rows[0].hedef_teslim;
+  } finally {
+    await db.end();
+  }
 }
 
 async function fits(page: Page) {
@@ -166,15 +182,24 @@ test("patron order, one-time mobile pairing, production matrix and public tracki
   await action("patron", "teslim_et", {}, 409);
   await action("boya", "ise_basla", {}, 403);
   await action("kaynak", "isi_bitir", {}, 409);
-  await visit("kaynak");
-  await visit("kumlama");
+  await action("kaynak", "ise_basla");
+  const targetDay = await ageOpenJob(order.siparis_id);
+  await page.goto("/pano");
+  await expect(page.getByRole("complementary", { name: "İstasyon gecikmesi" })).toHaveCount(0);
+  await action("kaynak", "isi_bitir");
+  await action("kumlama", "ise_basla");
+  await ageOpenJob(order.siparis_id);
+  await page.reload();
+  await expect(page.getByRole("complementary", { name: "İstasyon gecikmesi" })).toContainText("Kumlama");
+  await expect(page.locator("#is-" + order.siparis_id)).toContainText("Teslim hedefi");
+  await action("kumlama", "isi_bitir");
   await action("boya", "kaynak_hatasi_bildir", { aciklama: "  " }, 400);
   const report = await action("boya", "kaynak_hatasi_bildir", { aciklama: "Kaynak dikişi" });
   const conflict = await request.post("/api/komut", { headers: mobile,
     data: { ...report, aciklama: "Farklı dikiş" } });
   expect(conflict.status()).toBe(409);
   const repair = await request.post("/api/takip", { data: { kod: orderCode } });
-  expect(await repair.json()).toEqual({ musteri_asama: "boyada", kalite_duzeltmesi: true, hedef_teslim: null });
+  expect(await repair.json()).toEqual({ musteri_asama: "boyada", kalite_duzeltmesi: true, hedef_teslim: targetDay });
   await visit("kaynak", "tamiri_bitir");
   await action("boya", "ise_basla");
   await action("boya", "kaynak_hatasi_bildir", { aciklama: "Kaynak dikişi" }, 409);
@@ -193,9 +218,50 @@ test("patron order, one-time mobile pairing, production matrix and public tracki
   await visit("montaj");
   await inspect("hata_yok");
   await action("son_kontrol", "teslim_et", {}, 403);
-  await action("patron", "teslim_et");
+  await page.goto("/siparisler/" + order.siparis_id);
+  await expect(page.getByRole("table", { name: "Hata kayıtları" })).toContainText("Kaynak dikişi");
+  await expect(page.getByText("Teslim hedefi 1 gün aşıldı")).toBeVisible();
+  await page.getByRole("button", { name: "Teslim et", exact: true }).click();
+  await page.getByRole("button", { name: "Vazgeç", exact: true }).click();
+  await expect(page.getByText("Teslime hazır", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Teslim et", exact: true }).click();
+  const delivery = page.waitForResponse((response) => response.url().endsWith("/api/komut"));
+  await page.getByRole("button", { name: "Teslimi onayla" }).click();
+  expect((await delivery).status()).toBe(200);
+  version++;
+  await expect(page.getByText("Teslim edildi", { exact: false })).toBeVisible();
+  await expect(page.getByText("Teslim hedefi 1 gün aşıldı")).toBeVisible();
+
+  const denied = await request.post("/api/takip-yenile", { headers: mobile, data: {
+    ...start, surum: version, istek_id: randomUUID(),
+  } });
+  expect(denied.status()).toBe(403);
+  await page.getByRole("button", { name: "Takip kodunu yenile", exact: true }).click();
+  await page.getByRole("button", { name: "Vazgeç", exact: true }).click();
   const delivered = await request.post("/api/takip", { data: { kod: orderCode } });
-  expect(await delivered.json()).toEqual({ musteri_asama: "teslim_edildi", kalite_duzeltmesi: false, hedef_teslim: null });
+  expect(await delivered.json()).toEqual({ musteri_asama: "teslim_edildi", kalite_duzeltmesi: false, hedef_teslim: targetDay });
   await action("patron", "teslim_et", {}, 409);
+
+  await page.getByRole("button", { name: "Takip kodunu yenile", exact: true }).click();
+  const rotating = page.waitForResponse((response) => response.url().endsWith("/api/takip-yenile"));
+  await page.getByRole("button", { name: "Kodu yenile", exact: true }).click();
+  const rotated = await rotating;
+  expect(rotated.status()).toBe(200);
+  const newCode = page.getByTestId("yenilenen-takip-kodu");
+  await expect(newCode).toHaveText(/^TK-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  await page.getByRole("button", { name: "Kodu kopyala", exact: true }).click();
+  await expect(page.getByText("Takip kodu kopyalandı.")).toBeVisible();
+  const replacement = (await newCode.textContent())!;
+  const replay = await page.request.post("/api/takip-yenile", { data: rotated.request().postDataJSON() });
+  expect(await replay.json()).toEqual({ siparis_id: order.siparis_id, surum: version + 1 });
+  expect((await request.post("/api/takip", { data: { kod: orderCode } })).status()).toBe(404);
+
+  const afterDelivery = await browser.newPage();
+  await afterDelivery.goto(new URL("/takip", page.url()).href);
+  await afterDelivery.getByLabel("Takip kodu").fill(replacement);
+  await afterDelivery.getByRole("button", { name: "Sorgula" }).click();
+  await expect(afterDelivery.getByRole("heading", { name: "Teslim edildi" })).toBeVisible();
+  await expect(afterDelivery.getByText("Kaynak dikişi")).toHaveCount(0);
+  await afterDelivery.close();
   expect(errors).toEqual([]);
 });

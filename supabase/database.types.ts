@@ -92,6 +92,9 @@ export type Database = {
 "siparis_ac":
 { Args: { "p_boy": number,"p_demo_nesli": number,"p_dingil": number,"p_eposta"?: string,"p_hedef_teslim"?: string,"p_istek_id": string,"p_musteri_ad"?: string,"p_musteri_id"?: string,"p_opsiyonlar"?: (string)[],"p_renk": string,"p_telefon"?: string,"p_tip": Database["public"]['Enums']["dorse_tipi"],"p_user_id": string }; Returns: Json
                            },
+"takip_kodu_yenile":
+{ Args: { "p_beklenen_surum": number,"p_demo_nesli": number,"p_istek_id": string,"p_siparis_id": string,"p_takip_ozeti": string,"p_user_id": string }; Returns: Json
+                           },
 "tekil_opsiyonlar":
 { Args: { "p_opsiyonlar": (string)[] }; Returns: boolean
                            }
@@ -271,7 +274,7 @@ isOneToOne: false
             [_ in never]: never
           }
           Enums: {
-            "dorse_tipi": "damperli"|"lowbed"|"tenteli","hata_turu": "kaynak"|"boya"|"montaj","istasyon": "pres_lazer"|"kaynak"|"kumlama"|"boya"|"kaynak_tamiri"|"montaj"|"son_kontrol","musteri_asama": "siparis_alindi"|"pres_lazerde"|"kaynakta"|"kumlamada"|"boyada"|"montajda"|"son_kontrolde"|"teslime_hazir"|"teslim_edildi","olay_turu": "siparis_ac"|"ise_basla"|"isi_bitir"|"tamiri_bitir"|"kaynak_hatasi_bildir"|"kontrol_sonucu_gir"|"teslim_et","siparis_durumu": "siparis_alindi"|"pres_lazerde"|"kaynakta"|"kumlamada"|"boyada"|"montajda"|"son_kontrolde"|"teslime_hazir"|"teslim_edildi"|"kaynak_tamirinde","uye_rolu": "patron"|"usta"|"kontrolcu","uzmanlik": "pres_lazer"|"kaynak"|"kumlama"|"boya"|"montaj"
+            "dorse_tipi": "damperli"|"lowbed"|"tenteli","hata_turu": "kaynak"|"boya"|"montaj","istasyon": "pres_lazer"|"kaynak"|"kumlama"|"boya"|"kaynak_tamiri"|"montaj"|"son_kontrol","musteri_asama": "siparis_alindi"|"pres_lazerde"|"kaynakta"|"kumlamada"|"boyada"|"montajda"|"son_kontrolde"|"teslime_hazir"|"teslim_edildi","olay_turu": "siparis_ac"|"ise_basla"|"isi_bitir"|"tamiri_bitir"|"kaynak_hatasi_bildir"|"kontrol_sonucu_gir"|"teslim_et"|"takip_kodu_yenile","siparis_durumu": "siparis_alindi"|"pres_lazerde"|"kaynakta"|"kumlamada"|"boyada"|"montajda"|"son_kontrolde"|"teslime_hazir"|"teslim_edildi"|"kaynak_tamirinde","uye_rolu": "patron"|"usta"|"kontrolcu","uzmanlik": "pres_lazer"|"kaynak"|"kumlama"|"boya"|"montaj"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -391,7 +394,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "dorse_tipi": ["damperli", "lowbed", "tenteli"],"hata_turu": ["kaynak", "boya", "montaj"],"istasyon": ["pres_lazer", "kaynak", "kumlama", "boya", "kaynak_tamiri", "montaj", "son_kontrol"],"musteri_asama": ["siparis_alindi", "pres_lazerde", "kaynakta", "kumlamada", "boyada", "montajda", "son_kontrolde", "teslime_hazir", "teslim_edildi"],"olay_turu": ["siparis_ac", "ise_basla", "isi_bitir", "tamiri_bitir", "kaynak_hatasi_bildir", "kontrol_sonucu_gir", "teslim_et"],"siparis_durumu": ["siparis_alindi", "pres_lazerde", "kaynakta", "kumlamada", "boyada", "montajda", "son_kontrolde", "teslime_hazir", "teslim_edildi", "kaynak_tamirinde"],"uye_rolu": ["patron", "usta", "kontrolcu"],"uzmanlik": ["pres_lazer", "kaynak", "kumlama", "boya", "montaj"]
+            "dorse_tipi": ["damperli", "lowbed", "tenteli"],"hata_turu": ["kaynak", "boya", "montaj"],"istasyon": ["pres_lazer", "kaynak", "kumlama", "boya", "kaynak_tamiri", "montaj", "son_kontrol"],"musteri_asama": ["siparis_alindi", "pres_lazerde", "kaynakta", "kumlamada", "boyada", "montajda", "son_kontrolde", "teslime_hazir", "teslim_edildi"],"olay_turu": ["siparis_ac", "ise_basla", "isi_bitir", "tamiri_bitir", "kaynak_hatasi_bildir", "kontrol_sonucu_gir", "teslim_et", "takip_kodu_yenile"],"siparis_durumu": ["siparis_alindi", "pres_lazerde", "kaynakta", "kumlamada", "boyada", "montajda", "son_kontrolde", "teslime_hazir", "teslim_edildi", "kaynak_tamirinde"],"uye_rolu": ["patron", "usta", "kontrolcu"],"uzmanlik": ["pres_lazer", "kaynak", "kumlama", "boya", "montaj"]
           }
         }
 } as const

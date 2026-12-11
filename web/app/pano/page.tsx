@@ -16,8 +16,12 @@ export default async function Board() {
       .is("bitis", null).order("id").range(first, last)),
   ]);
   const today = localDay();
-  const late = new Map(jobs.filter((job) => elapsedDays(job.baslangic, today) >
-    atolye.istasyonlar[job.istasyon].hedefSureGun).map((job) => [job.siparis_id, job]));
+  const currentJobs = new Map(jobs.map((job) => [job.siparis_id, job]));
+  const late = new Map(orders.flatMap((order) => {
+    const job = currentJobs.get(order.id);
+    return job && job.istasyon === order.istasyon
+      && elapsedDays(job.baslangic, today) > atolye.istasyonlar[job.istasyon].hedefSureGun ? [[order.id, job] as const] : [];
+  }));
   const ready = orders.filter((order) => order.durum === "teslime_hazir").length;
   const laneFor = (order: (typeof orders)[number]) => order.istasyon === "kaynak_tamiri"
     ? atolye.istasyonPanoSutunu.kaynak_tamiri : order.istasyon ?? "teslime_hazir";
@@ -43,15 +47,19 @@ export default async function Board() {
         const items = orders.filter((order) => laneFor(order) === lane);
         return <section className="lane" key={lane} aria-labelledby={lane}>
           <h3 id={lane}>{lane === "teslime_hazir" ? "Teslime Hazır" : atolye.istasyonlar[lane].etiket} <span>{items.length}</span></h3>
-          {items.map((order) => <article className={"order" + (late.has(order.id) ? " late" : "")} id={"is-" + order.id} key={order.id}>
-            <b className="mono">{orderNumber(order.no, order.acilis_tarihi)}</b>
-            <span>{atolye.tipler[order.tip].etiket}</span>
-            <span className="meta">{order.musteri?.ad} · {statusLabel(order.durum)}</span>
-            {order.istasyon === "kaynak_tamiri" && <strong className="flag">Tamir</strong>}
-            {order.hedef_teslim && <p className="order-date"><span className="meta">Hedef teslim</span>
-              <time dateTime={order.hedef_teslim}>{dateLabel(order.hedef_teslim)}</time></p>}
-            <Link className="btn small" href={"/siparisler/" + order.id}>Detay</Link>
-          </article>)}
+          {items.map((order) => {
+            const deliveryDelay = order.hedef_teslim ? elapsedDays(order.hedef_teslim, today) : 0;
+            return <article className={"order" + (late.has(order.id) ? " late" : "")} id={"is-" + order.id} key={order.id}>
+              <b className="mono">{orderNumber(order.no, order.acilis_tarihi)}</b>
+              <span>{atolye.tipler[order.tip].etiket}</span>
+              <span className="meta">{order.musteri?.ad} · {statusLabel(order.durum)}</span>
+              {order.istasyon === "kaynak_tamiri" && <strong className="flag">Tamir</strong>}
+              {order.hedef_teslim && <p className="order-date"><span className="meta">Hedef teslim</span>
+                <time dateTime={order.hedef_teslim}>{dateLabel(order.hedef_teslim)}</time></p>}
+              {deliveryDelay > 0 && <span className="flag">Teslim hedefi {deliveryDelay} gün aşıldı</span>}
+              <Link className="btn small" href={"/siparisler/" + order.id}>Detay</Link>
+            </article>;
+          })}
         </section>;
       })}</div>
     </div>
