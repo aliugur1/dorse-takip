@@ -33,7 +33,7 @@ Bilgisayarda `http://127.0.0.1:3000` adresini açın. Android telefonu bağlamak
 5. Ayrı bir tarayıcı penceresinde `/takip` sayfasını açın. Takip kodunu girip **Sorgula** düğmesine basın. Müşteri **Kaynakta** aşamasını görür.
 6. Patron panosunda **Demoyu sıfırla** düğmesine basıp işlemi onaylayın. Yeni örnek sipariş görünür. Önceki takip kodunu tekrar sorguladığınızda sipariş bulunamaz.
 
-**Demo videosu** — yakında. **Android APK** — yakında.
+**Demo videosu (web, 36 sn)** — [docs/demo/web-demo.mp4](docs/demo/web-demo.mp4). Telefon kaydı yakında. **Android APK** — yakında.
 
 ## Güvenlik ve demo sınırları
 
