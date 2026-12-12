@@ -1,20 +1,48 @@
 # Dorse Üretim Takip
 
-Nova Treyler demo tasarımı ve web ile mobilin ortak kullanacağı saf TypeScript kuralları. [Onaylı tasarım](docs/specs/2026-12-08-dorse-takip.md) · [Ekran taslakları](docs/mockups/index.html)
+Nova Treyler örneğinde bir dorse siparişinin Pres-Lazer’den teslimata kadar nasıl ilerlediğini izleyin. Patron web panosundan sipariş açar, personel telefondan istasyon işlerini yürütür. Müşteri takip koduyla üretimin hangi aşamada olduğunu görür.
 
-Node.js 26 ile çalıştırın.
+## Mimari
+
+```text
+Patron ve müşteri (Next.js web) ─┐
+Personel (Expo / Android) ───────┴─→ Next.js API → özel SQL fonksiyonları → PostgreSQL
+Patron ve personel → Supabase Auth → üyeliğe göre okuma (RLS) → PostgreSQL
+Mobil ve API → packages/kurallar → sipariş ve üretim geçiş kuralları
+```
+
+## Yerel kurulum
+
+Node.js 26 ve çalışan Docker gerekir. Depo kökünde çalıştırın.
 
 ```sh
 npm ci
-npm run typecheck
-npm test
+npx supabase start
+npm run web:setup
+npm run dev
 ```
 
-`@dorse-takip/kurallar` paketi TypeScript kaynaklarını dışa açar.
+Bilgisayarda `http://127.0.0.1:3000` adresini açın. Android telefonu bağlamak için geliştirme sunucusunu kapatın. Telefonu aynı ağa alın, `npm run mobile:lan -- <bilgisayarın yerel IPv4 adresi>` komutunu çalıştırın ve QR kodunu Expo Go SDK 58 ile okutun. Bu komut web sunucusunu da başlatır. Android Studio emülatörü için `npm run mobile:android` kullanabilirsiniz.
 
-- `gecis(siparis, acikIs, uye, olay)` güncel sipariş alanlarını ve uygulanacak iş/hata kayıtlarını veya ret gerekçesini verir. Olayın zamanı çağırandan gelir. Teslim komutu ayrıca atölyenin yerel takvim tarihini taşır. Başlatma komutu iş, tamir ve kontrol için ortaktır.
-- `yeniSiparis(taslak, acilisTarihi)` seçilmiş veya yeni müşteri kimliğini ve sipariş alanlarını doğrular, ilk üretim durumunu döndürür. Takvim tarihleri `YYYY-MM-DD` biçimindedir. Sipariş kimliği, takip kodu ve kayıt işlemi çağıran katmana aittir.
-- `musteriTakibi(siparis)` müşteriye açık aşamayı, kalite düzeltmesi bilgisini ve hedef teslim tarihini döndürür.
-- `atolye` marka, istasyon, pano, opsiyon ve şablon ayarlarını içerir.
+## İki dakikalık demo
 
-Sunucu, doğrulanmış üyeyi ve güncel sipariş verisini sağlar. Kabul edilen komutun işlem geçmişi ve dönen kayıtlar sunucunun işlem sınırında kaydedilir.
+1. Gizli bir tarayıcı penceresinde **Demoyu aç** düğmesine basın. Panoda bir örnek sipariş görünür.
+2. **Yeni sipariş** ekranında örnek müşteriyi ve **Standart Damperli** şablonunu seçin. **Siparişi aç** düğmesine basın, sipariş numarasını not edin ve takip kodunu kopyalayın.
+3. Panoda **Telefonu bağla** düğmesine basın. Sekiz karakterli kodu telefona girin, **Pres-Lazer ustası** rolünü seçip **Bağlan** düğmesine dokunun.
+4. Telefonda yeni siparişi numarasından bulun. **İşe başla**, ardından **İşi bitir** düğmesine dokunun. Sipariş Kaynak kuyruğuna geçer.
+5. Ayrı bir tarayıcı penceresinde `/takip` sayfasını açın. Takip kodunu girip **Sorgula** düğmesine basın. Müşteri **Kaynakta** aşamasını görür.
+6. Patron panosunda **Demoyu sıfırla** düğmesine basıp işlemi onaylayın. Yeni örnek sipariş görünür. Önceki takip kodunu tekrar sorguladığınızda sipariş bulunamaz.
+
+**Demo videosu** — yakında. **Android APK** — yakında.
+
+## Güvenlik ve demo sınırları
+
+Her demo 24 saat geçerlidir. Tarayıcı ve telefon ayrı anonim oturumlar kullanır. Beş dakikalık eşleştirme kodu tek kullanımlıktır. Sıfırlama bağlı üyeleri ve bitiş zamanını korur. Süre dolunca erişim kapanır. Sonraki demo açılışları süresi dolan atölyeleri ve en az 24 saatlik üyesiz anonim hesapları gruplar halinde temizler.
+
+Takip kodları yalnızca özet olarak saklanır. Demo açma, eşleştirme ve müşteri sorgusunda paylaşılan istek sınırları uygulanır. Yayına geçmeden önce anonim giriş için CAPTCHA’yı etkinleştirin ve doğrulama belirtecini istemciden Supabase Auth’a iletin.
+
+## Gerçek atölyeye uyarlama
+
+Marka, renk, istasyon etiketleri, pano sırası, hedef süreler ve dorse seçenekleri [atölye yapılandırmasında](packages/kurallar/atolye.config.ts) tanımlıdır. Üretim geçişleri ortak kural paketindedir. Gerçek kurulum kendi veritabanını ve ticari kullanıma uygun barındırmayı kullanır, demo girişi kapatılır. Planlanan sicil girişinde sunucu sicil numarasını önceden açılmış personel hesabıyla eşler, parolayı Supabase Auth doğrular.
+
+Test ve emülatör komutları için [yerel geliştirme kılavuzu](CLAUDE.md).

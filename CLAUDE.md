@@ -5,7 +5,7 @@ Tasarım kaynağı [dorse-takip](docs/specs/2026-12-08-dorse-takip.md). Node.js 
 ## Yerel veritabanı
 
 - Tam yığın ve anonim Auth için `npx supabase start`. Çalışan yığında yapılandırma değişikliğini `npx supabase stop` ve `npx supabase start` ile yükleyin.
-- Yalnız PostgreSQL için `npx supabase db start`. Bekleyen migration'ları `npx supabase migration up` ile uygulayın.
+- Yalnız PostgreSQL için `npx supabase db start`. Yerel veriyi silip tüm migration’ları baştan uygulamak için `npx supabase db reset`, ardından `npm run web:setup` çalıştırın. Bekleyen migration'ları `npx supabase migration up` ile uygulayın.
 - `npm run test:db` yerel PostgreSQL üzerinde rol, RLS, işlem ve iki bağlantılı yarış testlerini çalıştırır. Varsayılan CLI bağlantısı `127.0.0.1:54322`. Gerekirse yönetici bağlantısını `DORSE_TEST_DB_URL` ile yerel bir adrese yöneltin.
 - `npm run db:types` çalışan Supabase yığınından `supabase/database.types.ts` dosyasını üretir.
 - Web ortamı için `npm run web:setup` yerel Supabase durumundan bağlantı bilgilerini alır, `dorse_server` parolasını oluşturur ve `web/.env.local` ve `mobile/.env.local` dosyalarını yazar. Mobil dosyada yalnızca yerel adresler ve Supabase publishable anahtarı bulunur. Komut tekrarlandığında parola ve eşleştirme anahtarı yenilenir. Değişkenler `web/.env.example` dosyasında listelenir.
@@ -27,6 +27,7 @@ Tasarım kaynağı [dorse-takip](docs/specs/2026-12-08-dorse-takip.md). Node.js 
 | `/api/rol` | `rol`, `uzmanlik`, `demo_nesli` | Aynı `atolye_id`, `uye_id` ve `demo_nesli` |
 | `/api/komut` | `siparis_id`, `istek_id`, `surum`, `demo_nesli` ve `tur` (`ise_basla`, `isi_bitir`, `tamiri_bitir`, `kaynak_hatasi_bildir`, `kontrol_sonucu_gir`, `teslim_et`) | `siparis_id`, yeni `surum` |
 | `/api/takip-yenile` | `siparis_id`, `istek_id`, `surum`, `demo_nesli` (patron) | `siparis_id`, yeni `surum` ve ilk yanıtta `takip_kodu` |
+| `/api/demo-sifirla` | `demo_nesli`, `istek_id` (demo patronu) | Yeni `demo_nesli` |
 | `/api/takip` | `kod` | `musteri_asama`, `kalite_duzeltmesi`, `hedef_teslim` |
 
 Kaynak hatası bildiriminde `aciklama` zorunludur. Kontrol sonucu `sonuc` alanında `hata_yok`, `kaynak`, `boya` veya `montaj` alır. Hatalı sonuçta `aciklama` zorunludur. Rol değişiminde eşleştirme kodu gerekmez. Açık iş, işi başlatan üyede kalır.
@@ -45,4 +46,6 @@ Komut için 409 yanıtında kuyruğu veya siparişi yeniden okuyun. Eşleştirme
 - [x] 1. Java ve şemaları yayıma hazırlama
 - [x] 2. İnce akış. Ortak kurallar, veritabanı, web siparişi, telefon eşleştirme ve API üzerinden Pres-Lazer → Kaynak akışı tamamlandı. Expo ekranları Android emülatöründe doğrulandı.
 - [x] 3. Tam üretim akışı, mobil rol geçişi, patron teslimi, takip kodu yenileme ve istasyon raporları.
-- [ ] 4. Demo temizliği, site bağlantısı, video ve iki dakikalık senaryo doğrulaması
+- [x] 4. Yerel demo sıfırlama, süre sonu temizliği ve Türkçe kurulum kılavuzu.
+- [ ] 4. İki dakikalık senaryonun 390 ve 1320 pikselde doğrulanması.
+- [ ] Yerel aşama sonrasında site bağlantısı, video, APK ve yayın.
