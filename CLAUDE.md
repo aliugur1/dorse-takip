@@ -48,4 +48,4 @@ Komut için 409 yanıtında kuyruğu veya siparişi yeniden okuyun. Eşleştirme
 - [x] 3. Tam üretim akışı, mobil rol geçişi, patron teslimi, takip kodu yenileme ve istasyon raporları.
 - [x] 4. Yerel demo sıfırlama, süre sonu temizliği ve Türkçe kurulum kılavuzu.
 - [x] 4. İki dakikalık senaryo 390 ve 1320 pikselde Playwright ile doğrulandı.
-- [ ] 5. Yayın: Supabase bulut projesi, Vercel önizleme, CAPTCHA, trailer-sitesi bağlantısı ve APK. Kullanıcı onayı bekliyor. Web demo videosu hazır (docs/demo/web-demo.mp4); telefon klibi yapılmayacak.
+- [ ] 5. Yayın: Supabase bulut projesi, Vercel önizleme, CAPTCHA, trailer-sitesi bağlantısı ve APK. Kullanıcı onayı bekliyor. Web ve telefon demo videoları ile ekran görüntüleri docs/demo içinde. Portfolyo kartları ali-ugur-portfolio reposunda add-dorse-projects dalında, yayın onayı bekliyor.
