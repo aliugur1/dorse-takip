@@ -74,6 +74,11 @@ function Workshop() {
       await endSession(demoExpired);
       return;
     }
+    if (active.current && active.current.generation !== current.generation) {
+      setSelected(null);
+      setPending(undefined);
+      setOrders([]);
+    }
     active.current = current;
     setConnection(current);
     setStale(true);
@@ -166,6 +171,10 @@ function Workshop() {
         const recovery = commandRecovery(intent, issue);
         setPending(recovery.pending);
         if (recovery.action !== "reload") throw error;
+        if (issue.code === "demo_nesli_uyusmuyor") {
+          setSelected(null);
+          setOrders([]);
+        }
         setStale(true);
         await synchronize();
         if (active.current) setNotice(issueLabel(issue));

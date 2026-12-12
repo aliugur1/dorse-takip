@@ -296,6 +296,38 @@ test("local Supabase database", async t => {
     assert.equal((await client.query("select * from public.hata_kaydi where siparis_id = $1", [orderId])).rowCount, 2);
     assert.equal((await client.query("select * from public.olay where siparis_id = $1", [orderId])).rowCount, 3);
   });
+
+  await t.test("reset replaces one workshop's orders and codes exactly once", async () => {
+    const reset = "select dorse_private.demo_sifirla($1,$2,$3) as value";
+    const pendingCode = sha256(randomUUID());
+    const before = await result<Demo & { demo_bitis: string }>(server, demo, boss, pendingCode);
+    const members = () => admin.query("select * from public.uye where atolye_id = $1 order by id", [id]);
+    const ids = (tenant: string) => admin.query("select id, musteri_id from public.siparis where atolye_id = $1 order by id", [tenant]);
+    const original = await ids(id);
+    const neighbors = await ids(foreignId);
+    const enrolled = await members();
+    const resetId = randomUUID();
+    await businessReject(server, "yetki_yok", reset, press, 0, resetId);
+    await businessReject(server, "istek_id_cakismasi", reset, boss, 0, request);
+    assert.deepEqual(await result(server, reset, boss, 0, resetId), { demo_nesli: 1 });
+    assert.deepEqual(await result(server, reset, boss, 0, resetId), { demo_nesli: 1 });
+    await businessReject(server, "istek_id_cakismasi", reset, boss, 1, resetId);
+    await businessReject(server, "demo_nesli_uyusmuyor", reset, boss, 0, randomUUID());
+    const after = await result<Demo & { demo_bitis: string }>(server, demo, boss, null);
+    assert.equal(after.demo_bitis, before.demo_bitis);
+    assert.equal(after.demo_nesli, 1);
+    assert.deepEqual((await members()).rows, enrolled.rows);
+    assert.deepEqual((await ids(foreignId)).rows, neighbors.rows);
+    const replacement = await ids(id);
+    assert.equal(replacement.rowCount, 1);
+    assert.ok(original.rows.every(row => row.id !== replacement.rows[0].id && row.musteri_id !== replacement.rows[0].musteri_id));
+    const digest = await result<Buffer>(admin, "select takip_ozeti as value from dorse_private.takip_anahtari where siparis_id = $1", replacement.rows[0].id);
+    assert.equal((await server.query(track, [digest])).rowCount, 1);
+    assert.equal((await server.query(track, [orderDigest])).rowCount, 0);
+    await businessReject(server, "eslesme_kodu_gecersiz", pair, stranger, pendingCode, "usta", "pres_lazer");
+    await businessReject(server, "demo_nesli_uyusmuyor", command, press, orderId, 0, 0, null, startRequest, "ise_basla", start);
+    await reject(server, "42501", "select dorse_private.demo_verisini_sil($1)", id);
+  });
 });
 
 test("shared limits apply per IP, per anonymous user and across IPs", async () => {

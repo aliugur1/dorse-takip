@@ -274,7 +274,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ isl
       const body = await readBody(request);
       return body ? await track(body) : invalidTrack();
     }
-    if (!["demo", "telefon", "eslestirme", "rol", "komut", "siparis", "takip-yenile"].includes(islem)) {
+    if (!["demo", "telefon", "eslestirme", "rol", "komut", "siparis", "takip-yenile", "demo-sifirla"].includes(islem)) {
       return fail(404, "islem_bulunamadi", "İşlem bulunamadı.");
     }
     if (islem === "demo") return !hasBearer && await readBody(request) ? await openDemo(request) : invalid();
@@ -297,6 +297,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ isl
     if (islem === "rol") return session.user.is_anonymous && member.rol !== "patron"
       ? await switchRole(body, session.user.id) : forbidden();
     if (member.rol !== "patron") return forbidden();
+    if (islem === "demo-sifirla") {
+      if (!session.user.is_anonymous) return forbidden();
+      if (!uuid(body.istek_id) || !counter(body.demo_nesli)) return invalid();
+      return reply(await dbResult("select dorse_private.demo_sifirla($1,$2,$3) as value",
+        session.user.id, body.demo_nesli, body.istek_id));
+    }
     if (islem === "takip-yenile") return await rotateTrackingCode(body, session.user.id);
     return islem === "telefon" ? await issuePairingCode(session.user.id) : await createOrder(body, session.user.id);
   } catch (error) {

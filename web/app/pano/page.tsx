@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { atolye } from "@dorse-takip/kurallar";
+import { ResetDemo } from "../../components/reset-demo";
 import { Pairing } from "../../components/pairing";
 import { WorkshopHeader } from "../../components/frame";
 import { dateLabel, elapsedDays, localDay, orderNumber, statusLabel } from "../../lib/display";
@@ -28,7 +29,10 @@ export default async function Board() {
 
   return <section className="frame">
     <WorkshopHeader current="pano" actions={<>
-      {workshop.demo_bitis && <Pairing />}
+      {workshop.demo_bitis && <>
+        <Pairing key={"telefon-" + workshop.demo_nesli} />
+        <ResetDemo key={"sifirla-" + workshop.demo_nesli} generation={workshop.demo_nesli} />
+      </>}
       <Link className="btn primary" href="/siparisler/yeni">Yeni sipariş</Link>
     </>} />
     <div className="a-body">
