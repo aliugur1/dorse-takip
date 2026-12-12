@@ -330,6 +330,46 @@ test("local Supabase database", async t => {
   });
 });
 
+test("opening a demo removes expired workshops and only old unassigned anonymous accounts", async () => {
+  const db = session();
+  await db.connect();
+  const [expired, active, opener, newOrphan, oldOrphan, permanent] = Array.from({ length: 6 }, () => randomUUID());
+  try {
+    await db.query("begin");
+    await db.query("grant dorse_server to current_user with set true, inherit false");
+    await db.query(`insert into auth.users (id, is_anonymous, created_at)
+      select id, id <> $2, now() - case when id = $3 then interval '1 hour' else interval '2 days' end
+      from unnest($1::uuid[]) id`, [[expired, active, opener, newOrphan, oldOrphan, permanent], permanent, newOrphan]);
+    // Issue pairing codes to provision fixtures without triggering the opening sweep.
+    const retired = await result<Demo>(db, demo, expired, sha256(randomUUID()));
+    const kept = await result<Demo>(db, demo, active, sha256(randomUUID()));
+    const orders = (tenant: string) => db.query("select id from public.siparis where atolye_id = $1", [tenant]);
+    const oldOrders = await orders(retired.atolye_id);
+    const keptOrders = await orders(kept.atolye_id);
+    await db.query("update public.atolye set demo_bitis = now() - interval '1 second' where id = $1", [retired.atolye_id]);
+    const real = await result<string>(db, "insert into public.atolye default values returning id as value");
+    await db.query("set local role dorse_server");
+    const opened = await result<Demo>(db, demo, opener, null);
+    await db.query("reset role");
+    assert.equal(oldOrders.rowCount, 1);
+    assert.equal((await orders(retired.atolye_id)).rowCount, 0);
+    assert.equal((await db.query("select id from public.atolye where id = $1", [retired.atolye_id])).rowCount, 0);
+    assert.deepEqual((await orders(kept.atolye_id)).rows, keptOrders.rows);
+    assert.equal((await db.query("select id from public.atolye where id = $1", [real])).rowCount, 1);
+    assert.equal((await orders(opened.atolye_id)).rowCount, 1);
+    const ids = [expired, active, opener, newOrphan, oldOrphan, permanent];
+    const surviving = await db.query("select id from auth.users where id = any($1::uuid[])", [ids]);
+    assert.deepEqual(new Set(surviving.rows.map(row => row.id)), new Set([active, opener, newOrphan, permanent]));
+    for (const role of ["anon", "authenticated", "service_role", "dorse_server"]) {
+      assert.equal(await result(db, `select has_function_privilege($1,
+        'dorse_private.suresi_dolan_demolari_temizle()', 'EXECUTE') as value`, role), role === "dorse_server");
+    }
+  } finally {
+    await db.query("rollback");
+    await db.end();
+  }
+});
+
 test("shared limits apply per IP, per anonymous user and across IPs", async () => {
   const db = session();
   await db.connect();

@@ -67,6 +67,9 @@ export type Database = {
 "demo_eslestir":
 { Args: { "p_kod_ozeti": string,"p_rol": Database["public"]['Enums']["uye_rolu"],"p_user_id": string,"p_uzmanlik"?: Database["public"]['Enums']["uzmanlik"] }; Returns: Json
                            },
+"demo_hazirla":
+{ Args: { "p_kod_ozeti"?: string,"p_user_id": string }; Returns: Json
+                           },
 "demo_ornegi":
 { Args: { "p_nesil": number,"p_user_id": string }; Returns: Json
                            },
@@ -100,6 +103,9 @@ export type Database = {
                            },
 "siparis_ac":
 { Args: { "p_boy": number,"p_demo_nesli": number,"p_dingil": number,"p_eposta"?: string,"p_hedef_teslim"?: string,"p_istek_id": string,"p_musteri_ad"?: string,"p_musteri_id"?: string,"p_opsiyonlar"?: (string)[],"p_renk": string,"p_telefon"?: string,"p_tip": Database["public"]['Enums']["dorse_tipi"],"p_user_id": string }; Returns: Json
+                           },
+"suresi_dolan_demolari_temizle":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "takip_kodu_yenile":
 { Args: { "p_beklenen_surum": number,"p_demo_nesli": number,"p_istek_id": string,"p_siparis_id": string,"p_takip_ozeti": string,"p_user_id": string }; Returns: Json
