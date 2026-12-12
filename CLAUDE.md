@@ -10,7 +10,7 @@ Tasarım kaynağı [dorse-takip](docs/specs/2026-12-08-dorse-takip.md). Node.js 
 - `npm run db:types` çalışan Supabase yığınından `supabase/database.types.ts` dosyasını üretir.
 - Web ortamı için `npm run web:setup` yerel Supabase durumundan bağlantı bilgilerini alır, `dorse_server` parolasını oluşturur ve `web/.env.local` ve `mobile/.env.local` dosyalarını yazar. Mobil dosyada yalnızca yerel adresler ve Supabase publishable anahtarı bulunur. Komut tekrarlandığında parola ve eşleştirme anahtarı yenilenir. Değişkenler `web/.env.example` dosyasında listelenir.
 - Yerel web için `npm run dev` çalıştırın ve `http://127.0.0.1:3000` adresini açın. Üretim derlemesi için `npm run build` kullanın.
-- Uçtan uca test için migration’ları uygulanmış tam yerel yığın üzerinde `npx playwright install chromium`, `npm run build` ve `npm run test:e2e` çalıştırın. Test sunucusu 3104 numaralı portu kullanır. Testler 390 ve 1320 pikselde üretim matrisini, rol geçişini, teslimi, müşteri takibini, CSV indirmeyi ve yazdırma görünümünü sınar.
+- Uçtan uca test için migration’ları uygulanmış tam yerel yığın üzerinde `npx playwright install chromium`, `npm run build` ve `npm run test:e2e` çalıştırın. Test sunucusu 3104 numaralı portu kullanır. Testler 390 ve 1320 pikselde üretim matrisini, rol geçişini, teslimi, müşteri takibini, CSV indirmeyi ve yazdırma görünümünü sınar. İki dakikalık demo senaryosu aynı genişliklerde onaylı sıfırlamayı, eski takip kodunun reddini ve bağlı telefon oturumunun yeni kuyruğunu doğrular.
 - Web, okumaları Supabase oturumu ve RLS ile yapar. Yazmalar için doğrudan PostgreSQL bağlantısında yalnızca `dorse_server` fonksiyonları kullanılır.
 
 `dorse_private.demo_ac` örnek siparişli 24 saatlik demoyu açar. Eşleştirme istendiğinde API sekiz Crockford karakteri üretir, sunucu anahtarıyla HMAC-SHA-256 hesaplar ve özeti aynı fonksiyona geçirir. `demo_eslestir` özeti tüketir. Müşteri sorgusunda API boşlukları ve ayraçları kaldırıp kodu büyük harfe çevirir, 14 karakterli girdide `TK` önekini ayırır ve 12 karakterin SHA-256 özetini `musteri_sorgula` fonksiyonuna iletir.
@@ -47,5 +47,5 @@ Komut için 409 yanıtında kuyruğu veya siparişi yeniden okuyun. Eşleştirme
 - [x] 2. İnce akış. Ortak kurallar, veritabanı, web siparişi, telefon eşleştirme ve API üzerinden Pres-Lazer → Kaynak akışı tamamlandı. Expo ekranları Android emülatöründe doğrulandı.
 - [x] 3. Tam üretim akışı, mobil rol geçişi, patron teslimi, takip kodu yenileme ve istasyon raporları.
 - [x] 4. Yerel demo sıfırlama, süre sonu temizliği ve Türkçe kurulum kılavuzu.
-- [ ] 4. İki dakikalık senaryonun 390 ve 1320 pikselde doğrulanması.
+- [x] 4. İki dakikalık senaryo 390 ve 1320 pikselde Playwright ile doğrulandı.
 - [ ] Yerel aşama sonrasında site bağlantısı, video, APK ve yayın.

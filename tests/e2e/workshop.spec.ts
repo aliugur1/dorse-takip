@@ -305,3 +305,73 @@ test("patron order, one-time mobile pairing, production matrix and public tracki
   await expect(summary).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("two-minute demo from opening an order to resetting the paired workshop", async ({ page, browser, request }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Demoyu aç" }).click();
+  const cards = page.locator(".order");
+  await expect(cards).toHaveCount(1);
+  const originalSample = await cards.getAttribute("id");
+  await page.getByRole("link", { name: "Yeni sipariş" }).click();
+  await page.getByLabel("Şablon").selectOption("standart_damperli");
+  const saved = page.waitForResponse(response => response.url().endsWith("/api/siparis"));
+  await page.getByRole("button", { name: "Siparişi aç" }).click();
+  const { siparis_id, surum } = await (await saved).json();
+  const tracking = await page.getByTestId("takip-kodu").innerText();
+  await page.getByRole("link", { name: "Pano", exact: true }).last().click();
+
+  await page.getByRole("button", { name: "Telefonu bağla" }).click();
+  const mobile = await mobileHeaders();
+  const pairing = await request.post("/api/eslestirme", { headers: mobile, data: {
+    kod: await page.getByTestId("eslesme-kodu").innerText(), rol: "usta", uzmanlik: "pres_lazer",
+  } });
+  expect(pairing.status()).toBe(200);
+  const { demo_nesli, uye_id } = await pairing.json();
+  await page.getByRole("button", { name: "Kapat" }).click();
+  const send = (data: object) => request.post("/api/komut", { headers: mobile, data });
+  const start = { tur: "ise_basla", siparis_id, demo_nesli, surum, istek_id: randomUUID() };
+  const started = await send(start);
+  expect(started.status()).toBe(200);
+  const finish = { ...start, tur: "isi_bitir", surum: (await started.json()).surum, istek_id: randomUUID() };
+  expect((await send(finish)).status()).toBe(200);
+
+  const customer = await browser.newPage({ viewport: page.viewportSize()! });
+  try {
+    await customer.goto(new URL("/takip", page.url()).href);
+    await customer.getByLabel("Takip kodu").fill(tracking);
+    await customer.getByRole("button", { name: "Sorgula" }).click();
+    await expect(customer.getByRole("heading", { name: "Kaynakta" })).toBeVisible();
+
+    const reset = page.getByRole("button", { name: "Demoyu sıfırla", exact: true });
+    await reset.click();
+    const dialog = page.getByRole("dialog", { name: "Demo sıfırlansın mı?" });
+    await dialog.getByRole("button", { name: "Vazgeç" }).click();
+    await expect(cards).toHaveCount(2);
+    await reset.click();
+    await fits(page);
+    const resetting = page.waitForResponse(response => response.url().endsWith("/api/demo-sifirla"));
+    await dialog.getByRole("button", { name: "Demoyu sıfırla" }).click();
+    const response = await resetting;
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({ demo_nesli: demo_nesli + 1 });
+    await expect(cards).toHaveCount(1);
+    await expect(cards).not.toHaveAttribute("id", originalSample!);
+    await expect(cards).not.toHaveAttribute("id", "is-" + siparis_id);
+    await customer.getByRole("button", { name: "Sorgula" }).click();
+    await expect(customer.getByText("Bu takip koduna ait sipariş bulunamadı.")).toBeVisible();
+    const stale = await send(finish);
+    expect(stale.status()).toBe(409);
+    expect((await stale.json()).hata).toBe("demo_nesli_uyusmuyor");
+
+    // Read the replacement queue with the same phone session and its RLS policies.
+    const phone = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+      global: { headers: mobile }, auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const membership = await phone.from("uye").select("id").single();
+    expect(membership.data).toEqual({ id: uye_id });
+    const queue = await phone.from("siparis").select("id");
+    expect(queue.data).toEqual([{ id: (await cards.getAttribute("id"))!.slice(3) }]);
+  } finally {
+    await customer.close();
+  }
+});
